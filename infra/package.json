@@ -1,0 +1,22 @@
+{
+  "name": "@reservo/infra",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ReservoのAWS CDKアプリ",
+  "scripts": {
+    "synth": "cdk synth --quiet",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy --all --require-approval broadening",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.278.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "aws-cdk": "^2.1149.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15"
+  }
+}

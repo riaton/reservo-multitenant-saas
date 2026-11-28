@@ -1,0 +1,3 @@
+# Redocly CLI の設定。CIで `npx @redocly/cli lint api/openapi.yaml` を実行する
+extends:
+  - recommended-strict

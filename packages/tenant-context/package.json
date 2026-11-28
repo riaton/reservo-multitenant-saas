@@ -1,0 +1,26 @@
+{
+  "name": "@reservo/tenant-context",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "テナントに絞った一時認証情報を取得し、DynamoDBクライアントを渡すミドルウェア",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1179.0",
+    "@aws-sdk/client-sts": "^3.1179.0",
+    "@aws-sdk/lib-dynamodb": "^3.1179.0",
+    "@smithy/types": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164",
+    "aws-sdk-client-mock": "^4.1.0"
+  }
+}

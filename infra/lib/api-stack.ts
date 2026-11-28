@@ -1,0 +1,208 @@
+import { Duration, Stack, type StackProps } from "aws-cdk-lib";
+import * as apigateway from "aws-cdk-lib/aws-apigateway";
+import * as cognito from "aws-cdk-lib/aws-cognito";
+import * as iam from "aws-cdk-lib/aws-iam";
+import * as lambda from "aws-cdk-lib/aws-lambda";
+import { NodejsFunction, type NodejsFunctionProps, OutputFormat } from "aws-cdk-lib/aws-lambda-nodejs";
+import * as logs from "aws-cdk-lib/aws-logs";
+import type { Construct } from "constructs";
+import { fileURLToPath } from "node:url";
+import type { DataStack } from "./data-stack.js";
+import { TenantScopedRole } from "./tenant-scoped-role.js";
+
+export interface ApiStackProps extends StackProps {
+  readonly stage: string;
+  readonly data: DataStack;
+}
+
+const SILO_TABLE_PREFIX = "ReservoTenantData-";
+const fromRoot = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
+
+const PLAN_LIMITS = {
+  free: { rateLimit: 5, burstLimit: 10, quota: 10_000 },
+  standard: { rateLimit: 20, burstLimit: 40, quota: 200_000 },
+  enterprise: { rateLimit: 50, burstLimit: 100, quota: 1_000_000 },
+} as const;
+
+export class ApiStack extends Stack {
+  readonly userPool: cognito.UserPool;
+  readonly userPoolClient: cognito.UserPoolClient;
+  /** 業務Lambdaの実行ロール。DBの権限を持たず、TenantScopedRole を引き受けることしかできない */
+  readonly businessRole: iam.Role;
+  readonly tenantScopedRole: TenantScopedRole;
+  readonly api: apigateway.RestApi;
+
+  constructor(scope: Construct, id: string, props: ApiStackProps) {
+    super(scope, id, props);
+    const { data } = props;
+
+    // 否定テスト用のロール（`cdk deploy -c isolationTestRoleArn=...`）。本番では受け付けない
+    const isolationTestRoleArn = this.node.tryGetContext("isolationTestRoleArn") as string | undefined;
+    if (isolationTestRoleArn && props.stage === "prod") {
+      throw new Error("本番環境では isolationTestRoleArn を指定できません");
+    }
+
+    // --- 認証（ADR-002）---------------------------------------------------
+    this.userPool = new cognito.UserPool(this, "UserPool", {
+      userPoolName: "reservo-tenant-users",
+      selfSignUpEnabled: false,
+      signInAliases: { email: true },
+      customAttributes: {
+        // テナントIDは作成後に変更できない
+        tenant_id: new cognito.StringAttribute({ minLen: 26, maxLen: 26, mutable: false }),
+        role: new cognito.StringAttribute({ maxLen: 16, mutable: true }),
+      },
+      passwordPolicy: { minLength: 12, requireSymbols: false },
+      accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
+    });
+
+    this.userPoolClient = this.userPool.addClient("WebClient", {
+      authFlows: { userSrp: true },
+      // custom:tenant_id と custom:role はユーザー自身に書き換えさせない。ここから外すことが分離の前提
+      writeAttributes: new cognito.ClientAttributes().withStandardAttributes({ email: true, fullname: true }),
+      readAttributes: new cognito.ClientAttributes()
+        .withStandardAttributes({ email: true, emailVerified: true, fullname: true })
+        .withCustomAttributes("tenant_id", "role"),
+      idTokenValidity: Duration.minutes(60),
+    });
+
+    // --- Lambda -----------------------------------------------------------
+    const nodeDefaults: NodejsFunctionProps = {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 512,
+      timeout: Duration.seconds(10),
+      bundling: { format: OutputFormat.ESM, minify: true, sourceMap: true, target: "node22" },
+      loggingFormat: lambda.LoggingFormat.JSON,
+    };
+
+    // 業務Lambdaの実行ロール：基本のログ出力と、TenantScopedRole の引き受けだけ
+    this.businessRole = new iam.Role(this, "BusinessFunctionRole", {
+      assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
+      managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName("service-role/AWSLambdaBasicExecutionRole")],
+      description: "Reservo business functions. No data store permissions; can only assume TenantScopedRole.",
+    });
+
+    this.tenantScopedRole = new TenantScopedRole(this, "TenantScopedRole", {
+      assumedBy: this.businessRole,
+      poolTable: data.poolTable,
+      usageLedger: data.usageLedger,
+      poolKey: data.poolKey,
+      platformKey: data.platformKey,
+      siloTablePrefix: SILO_TABLE_PREFIX,
+      ...(isolationTestRoleArn ? { isolationTestRoleArn } : {}),
+    });
+    this.businessRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: "AssumeTenantScopedRole",
+        actions: ["sts:AssumeRole", "sts:TagSession"],
+        resources: [this.tenantScopedRole.role.roleArn],
+      }),
+    );
+
+    const businessEnv = {
+      TENANT_SCOPED_ROLE_ARN: this.tenantScopedRole.role.roleArn,
+      POOL_TABLE: data.poolTable.tableName,
+      SILO_TABLE_PREFIX,
+      LEDGER_TABLE: data.usageLedger.tableName,
+    };
+
+    const getTenantFn = new NodejsFunction(this, "GetTenantFunction", {
+      ...nodeDefaults,
+      entry: fromRoot("services/api/src/entry.ts"),
+      handler: "getTenantHandler",
+      role: this.businessRole,
+      environment: businessEnv,
+      logGroup: new logs.LogGroup(this, "GetTenantLogs", { retention: logs.RetentionDays.ONE_MONTH }),
+    });
+
+    // オーソライザーはテナント台帳だけを読む
+    const authorizerFn = new NodejsFunction(this, "AuthorizerFunction", {
+      ...nodeDefaults,
+      entry: fromRoot("services/authorizer/src/handler.ts"),
+      handler: "handler",
+      environment: {
+        TENANT_REGISTRY_TABLE: data.tenantRegistry.tableName,
+        USER_POOL_ID: this.userPool.userPoolId,
+        USER_POOL_CLIENT_ID: this.userPoolClient.userPoolClientId,
+      },
+      logGroup: new logs.LogGroup(this, "AuthorizerLogs", { retention: logs.RetentionDays.ONE_MONTH }),
+    });
+    data.tenantRegistry.grantReadData(authorizerFn);
+
+    // --- API Gateway（ADR-004）--------------------------------------------
+    this.api = new apigateway.RestApi(this, "Api", {
+      restApiName: "reservo",
+      // テナントのAPIキーはオーソライザーが usageIdentifierKey として返す
+      apiKeySourceType: apigateway.ApiKeySourceType.AUTHORIZER,
+      deployOptions: {
+        stageName: props.stage,
+        tracingEnabled: true,
+        metricsEnabled: true,
+      },
+      endpointConfiguration: { types: [apigateway.EndpointType.REGIONAL] },
+    });
+
+    const tenantAuthorizer = new apigateway.RequestAuthorizer(this, "TenantAuthorizer", {
+      handler: authorizerFn,
+      identitySources: [apigateway.IdentitySource.header("Authorization")],
+      resultsCacheTtl: Duration.minutes(5),
+    });
+
+    // 公開APIの認可はslugで決まる。結果はキャッシュしない
+    const publicAuthorizer = new apigateway.RequestAuthorizer(this, "PublicAuthorizer", {
+      handler: authorizerFn,
+      identitySources: [],
+      resultsCacheTtl: Duration.seconds(0),
+    });
+
+    const v1 = this.api.root.addResource("v1");
+    v1.addResource("tenant").addMethod("GET", new apigateway.LambdaIntegration(getTenantFn), {
+      authorizer: tenantAuthorizer,
+      apiKeyRequired: true,
+      operationName: "getTenant",
+    });
+
+    // 公開APIの骨組み。ハンドラーはフェーズ1の実装で追加する
+    this.api.root.addResource("public").addResource("{slug}").addMethod("GET", new apigateway.MockIntegration({
+      integrationResponses: [{ statusCode: "501" }],
+      passthroughBehavior: apigateway.PassthroughBehavior.NEVER,
+      requestTemplates: { "application/json": '{"statusCode": 501}' },
+    }), {
+      authorizer: publicAuthorizer,
+      apiKeyRequired: true,
+      operationName: "getPublicShop",
+      methodResponses: [{ statusCode: "501" }],
+    });
+
+    // プランごとの使用量プラン。テナントのAPIキーはオンボーディングで作って紐付ける
+    for (const [plan, limits] of Object.entries(PLAN_LIMITS)) {
+      this.api.addUsagePlan(`UsagePlan-${plan}`, {
+        name: `reservo-${plan}`,
+        throttle: { rateLimit: limits.rateLimit, burstLimit: limits.burstLimit },
+        quota: { limit: limits.quota, period: apigateway.Period.MONTH },
+        apiStages: [{ api: this.api, stage: this.api.deploymentStage }],
+      });
+    }
+
+    // API Gateway が返すエラーも problem+json に揃える
+    const problemResponse = (type: apigateway.ResponseType, status: string, problem: string, title: string) =>
+      this.api.addGatewayResponse(`Gateway-${type.responseType}`, {
+        type,
+        statusCode: status,
+        responseHeaders: { "Content-Type": "'application/problem+json'" },
+        templates: {
+          "application/json": JSON.stringify({
+            type: `https://docs.reservo.app/problems/${problem}`,
+            title,
+            status: Number(status),
+            instance: "$context.requestId",
+          }),
+        },
+      });
+    problemResponse(apigateway.ResponseType.UNAUTHORIZED, "401", "unauthenticated", "ログインが必要です");
+    problemResponse(apigateway.ResponseType.ACCESS_DENIED, "403", "forbidden", "この操作を行う権限がありません");
+    problemResponse(apigateway.ResponseType.THROTTLED, "429", "rate-limited", "リクエストが多すぎます");
+    problemResponse(apigateway.ResponseType.QUOTA_EXCEEDED, "429", "rate-limited", "今月の利用上限に達しました");
+  }
+}

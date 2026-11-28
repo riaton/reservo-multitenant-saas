@@ -1,0 +1,15 @@
+{
+  "name": "@reservo/isolation-tests",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "越境アクセスの否定テスト。デプロイ済みの環境に対して実行する",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1179.0",
+    "@aws-sdk/client-sts": "^3.1179.0",
+    "@aws-sdk/lib-dynamodb": "^3.1179.0"
+  }
+}

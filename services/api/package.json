@@ -1,0 +1,20 @@
+{
+  "name": "@reservo/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "テナントAPIと公開APIの業務Lambda",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1179.0",
+    "@aws-sdk/lib-dynamodb": "^3.1179.0",
+    "@reservo/api-types": "workspace:*",
+    "@reservo/tenant-context": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164",
+    "aws-sdk-client-mock": "^4.1.0"
+  }
+}

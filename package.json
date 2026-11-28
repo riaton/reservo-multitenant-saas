@@ -1,0 +1,39 @@
+{
+  "name": "reservo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:isolation": "vitest run --config tests/isolation/vitest.config.ts",
+    "lint:openapi": "redocly lint api/openapi.yaml --config api/redocly.yaml",
+    "docs:api": "redocly build-docs api/openapi.yaml -o dist/api-docs.html",
+    "generate:api-types": "pnpm --filter @reservo/api-types run generate",
+    "synth": "pnpm --filter @reservo/infra run synth",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run lint:openapi && pnpm run synth"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@redocly/cli": "^2.84.0",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "typescript": "~6.0.3"
+    },
+    "peerDependencyRules": {
+      "allowedVersions": {
+        "typescript": "6"
+      }
+    }
+  }
+}

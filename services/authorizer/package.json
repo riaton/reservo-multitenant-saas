@@ -1,0 +1,21 @@
+{
+  "name": "@reservo/authorizer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "API GatewayのLambdaオーソライザー。JWTまたはslugからテナントを特定する",
+  "exports": {
+    "./handler": "./src/handler.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1179.0",
+    "@aws-sdk/lib-dynamodb": "^3.1179.0",
+    "aws-jwt-verify": "^5.2.1"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164"
+  }
+}

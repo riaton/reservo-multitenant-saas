@@ -1,0 +1,16 @@
+{
+  "app": "tsx bin/reservo.ts",
+  "watch": {
+    "include": [
+      "bin/**",
+      "lib/**",
+      "../services/**/src/**",
+      "../packages/**/src/**"
+    ]
+  },
+  "context": {
+    "stage": "dev",
+    "@aws-cdk/aws-iam:minimizePolicies": true,
+    "@aws-cdk/core:defaultCrossStackReferences": "strong"
+  }
+}

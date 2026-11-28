@@ -1,0 +1,2112 @@
+openapi: 3.1.0
+info:
+  title: Reservo API
+  version: 0.1.0
+  summary: 店舗と医療機関向け予約管理SaaS「Reservo」のAPI（フェーズ1）
+  description: |
+    Reservoのフェーズ1で提供するAPIの契約です。認証方式の違う3つの面に分かれます。
+
+    | 面 | パス | 利用者 | 認証 |
+    | --- | --- | --- | --- |
+    | テナントAPI | `/v1` | 店舗管理者、スタッフ | CognitoのJWT（Bearer） |
+    | 公開API | `/public/{slug}` | 誰でも（主に予約客） | なし（確定とキャンセルはメールのトークン） |
+    | 管理API | `/admin` | プラットフォーム運営者 | IAM（SigV4） |
+
+    ## 共通ルール
+
+    - **テナントの特定**：テナントAPIはJWTの`custom:tenant_id`だけでテナントを特定します。パスやボディにテナントIDは含めません。
+    - **他テナントのリソース**：存在しない場合と同じ`404`を返し、存在の有無を漏らしません。
+    - **ID**：ULID（26文字、時刻順に並ぶ）。
+    - **日時**：ISO 8601のタイムゾーン付き形式（例：`2026-12-05T14:00:00+09:00`）。
+    - **ページング**：一覧はカーソル方式です。レスポンスの`nextCursor`を次のリクエストの`cursor`に渡します。`nextCursor`が無ければ最後のページです。カーソルは不透明な文字列で、中身に依存しないでください。
+    - **楽観ロック**：更新系（PATCH、取り消し）は`If-Match`ヘッダーが必須です。値は取得時の`ETag`です。無い場合は`428`、一致しない場合は`412`を返します。
+    - **冪等性**：公開APIの仮予約は`Idempotency-Key`ヘッダーが必須です。同じキーでの再送には、最初の結果と同じレスポンスを返します（24時間）。
+    - **レート制限**：プランごとの使用量プランで制限します。超過時は`429`と`Retry-After`を返します。
+    - **エラー**：RFC 9457（Problem Details）の形式で返します。`type`の一覧は`Problem`スキーマを参照してください。
+
+    ## 権限
+
+    各オペレーションの説明の先頭に「実行できる人」を書いています。機械可読な値は`x-reservo-roles`（`platform-operator`、`manager`、`staff`、`anyone`）です。
+
+    - **プラットフォーム運営者**：Reservoの提供者。管理APIだけを使う（IAM認証）
+    - **店舗管理者**（`manager`）：テナントの責任者。自テナントのすべての操作ができる
+    - **スタッフ**（`staff`）：テナントの従業員。予約の確認と変更ができるが、設定やスタッフの管理はできない
+    - **予約客**：ログインせずに公開APIを使う。確定と取り消しにはメールのトークンが必要
+
+    公開APIは認証がないため、予約客に限らず誰でも呼び出せます（`anyone`）。プラットフォーム運営者、店舗管理者、スタッフも、一般の予約客と同じ扱いで使えます。
+
+    ### 権限一覧
+
+    | メソッドとパス | 内容 | プラットフォーム運営者 | 店舗管理者 | スタッフ | 予約客 |
+    | --- | --- | --- | --- | --- | --- |
+    | `GET /v1/tenant` | 自テナントの設定を取得する | — | ○ | ○ | — |
+    | `PATCH /v1/tenant` | 自テナントの設定を更新する | — | ○ | — | — |
+    | `GET /v1/staff` | スタッフの一覧を取得する | — | ○ | — | — |
+    | `POST /v1/staff` | スタッフを招待する | — | ○ | — | — |
+    | `DELETE /v1/staff/{userId}` | スタッフを削除する | — | ○ | — | — |
+    | `GET /v1/menus` | メニューの一覧を取得する | — | ○ | ○ | — |
+    | `POST /v1/menus` | メニューを作成する | — | ○ | — | — |
+    | `GET /v1/menus/{menuId}` | メニューを取得する | — | ○ | ○ | — |
+    | `PATCH /v1/menus/{menuId}` | メニューを更新する | — | ○ | — | — |
+    | `GET /v1/slots` | 期間を指定して予約枠の一覧を取得する | — | ○ | ○ | — |
+    | `POST /v1/slots` | 予約枠を作成する | — | ○ | — | — |
+    | `GET /v1/slots/{slotId}` | 予約枠を取得する | — | ○ | ○ | — |
+    | `PATCH /v1/slots/{slotId}` | 予約枠の定員や受付状態を変更する | — | ○ | — | — |
+    | `GET /v1/reservations` | 日付を指定して予約の一覧を取得する | — | ○ | ○ | — |
+    | `GET /v1/reservations/{reservationId}` | 予約を取得する | — | ○ | ○ | — |
+    | `PATCH /v1/reservations/{reservationId}` | 確定済みの予約を変更する | — | ○ | ○ | — |
+    | `POST /v1/reservations/{reservationId}/cancel` | 予約を取り消す | — | ○ | ○ | — |
+    | `GET /public/{slug}` | 予約ページに表示する店舗の情報を取得する | ○ | ○ | ○ | ○ |
+    | `GET /public/{slug}/slots` | 空きのある予約枠を一覧する | ○ | ○ | ○ | ○ |
+    | `POST /public/{slug}/reservations` | 仮予約を作成し、確認メールを送る | ○ | ○ | ○ | ○ |
+    | `POST /public/{slug}/reservations/{reservationId}/confirm` | 確認メールのトークンで予約を確定する | ○（トークン） | ○（トークン） | ○（トークン） | ○（トークン） |
+    | `POST /public/{slug}/reservations/{reservationId}/cancel` | 予約客が予約を取り消す | ○（トークン） | ○（トークン） | ○（トークン） | ○（トークン） |
+    | `GET /admin/tenants` | テナントの一覧を取得する | ○ | — | — | — |
+    | `POST /admin/tenants` | テナントを作成し、オンボーディングを開始する | ○ | — | — | — |
+    | `GET /admin/tenants/{tenantId}` | テナントを取得する | ○ | — | — | — |
+    | `PATCH /admin/tenants/{tenantId}` | テナントの停止、再開、プラン変更を行う | ○ | — | — | — |
+    | `DELETE /admin/tenants/{tenantId}` | テナントを削除する | ○ | — | — | — |
+  license:
+    name: MIT
+    identifier: MIT
+  contact:
+    name: Reservo
+    url: https://github.com/riaton/reservo-multitenant-saas
+
+servers:
+  - url: https://api.reservo.app
+    description: 本番（デモ）環境
+  - url: https://api.dev.reservo.app
+    description: 検証環境
+
+tags:
+  - name: Tenant
+    description: 自テナントの設定（テナントAPI）
+  - name: Staff
+    description: スタッフアカウントの管理（テナントAPI）
+  - name: Menus
+    description: メニューの管理（テナントAPI）
+  - name: Slots
+    description: 予約枠の管理（テナントAPI）
+  - name: Reservations
+    description: 予約の確認、変更、キャンセル（テナントAPI）
+  - name: Public
+    description: 予約客向けの公開API。ログイン不要
+  - name: Admin
+    description: プラットフォーム運営者向けの管理API。テナント横断の操作ができる唯一の面
+
+security:
+  - cognitoJwt: []
+
+paths:
+  # ---------------------------------------------------------------------------
+  # テナントAPI
+  # ---------------------------------------------------------------------------
+  /v1/tenant:
+    get:
+      tags: [Tenant]
+      operationId: getTenant
+      summary: 自テナントの設定を取得する
+      description: |
+        **実行できる人：** 店舗管理者、スタッフ
+      x-reservo-roles:
+        - manager
+        - staff
+      x-reservo-requirements: [FR-20]
+      responses:
+        '200':
+          description: 自テナントの設定
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags: [Tenant]
+      operationId: updateTenant
+      summary: 自テナントの設定を更新する
+      description: |
+        **実行できる人：** 店舗管理者のみ（スタッフは`403`）
+      x-reservo-roles:
+        - manager
+      x-reservo-requirements: [FR-20]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/TenantUpdate'
+      responses:
+        '200':
+          description: 更新後の設定
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/staff:
+    get:
+      tags: [Staff]
+      operationId: listStaff
+      summary: スタッフの一覧を取得する
+      description: |
+        **実行できる人：** 店舗管理者のみ（スタッフは`403`）
+      x-reservo-roles:
+        - manager
+      x-reservo-requirements: [FR-11]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: スタッフの一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags: [Staff]
+      operationId: createStaff
+      summary: スタッフを招待する
+      description: |
+        **実行できる人：** 店舗管理者のみ（スタッフは`403`）
+
+        Cognitoにユーザーを作成し、招待メールを送ります。`custom:tenant_id`は呼び出し元のテナントで固定されます。
+      x-reservo-roles:
+        - manager
+      x-reservo-requirements: [FR-11]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffCreate'
+      responses:
+        '201':
+          description: 招待したスタッフ
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Staff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/staff/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    delete:
+      tags: [Staff]
+      operationId: deleteStaff
+      summary: スタッフを削除する
+      description: |
+        **実行できる人：** 店舗管理者のみ（スタッフは`403`）
+
+        自分自身と、テナントの最後の店舗管理者は削除できません（`409`）。
+      x-reservo-roles:
+        - manager
+      x-reservo-requirements: [FR-11]
+      responses:
+        '204':
+          description: 削除した
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/menus:
+    get:
+      tags: [Menus]
+      operationId: listMenus
+      summary: メニューの一覧を取得する
+      description: |
+        **実行できる人：** 店舗管理者、スタッフ
+      x-reservo-roles:
+        - manager
+        - staff
+      x-reservo-requirements: [FR-20]
+      parameters:
+        - name: includeInactive
+          in: query
+          description: 受付を停止したメニューも含める
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: メニューの一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags: [Menus]
+      operationId: createMenu
+      summary: メニューを作成する
+      description: |
+        **実行できる人：** 店舗管理者のみ（スタッフは`403`）
+      x-reservo-roles:
+        - manager
+      x-reservo-requirements: [FR-20]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuCreate'
+      responses:
+        '201':
+          description: 作成したメニュー
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Menu'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/menus/{menuId}:
+    parameters:
+      - $ref: '#/components/parameters/MenuId'
+    get:
+      tags: [Menus]
+      operationId: getMenu
+      summary: メニューを取得する
+      description: |
+        **実行できる人：** 店舗管理者、スタッフ
+      x-reservo-roles:
+        - manager
+        - staff
+      x-reservo-requirements: [FR-20]
+      responses:
+        '200':
+          description: メニュー
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Menu'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags: [Menus]
+      operationId: updateMenu
+      summary: メニューを更新する
+      description: |
+        **実行できる人：** 店舗管理者のみ（スタッフは`403`）
+
+        メニューは削除せず、`active`を`false`にして受付を停止します。過去の予約がメニューを参照しているためです。
+      x-reservo-roles:
+        - manager
+      x-reservo-requirements: [FR-20]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/MenuUpdate'
+      responses:
+        '200':
+          description: 更新後のメニュー
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Menu'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/slots:
+    get:
+      tags: [Slots]
+      operationId: listSlots
+      summary: 期間を指定して予約枠の一覧を取得する
+      description: |
+        **実行できる人：** 店舗管理者、スタッフ
+
+        期間は最大31日です。結果は開始日時の昇順です。
+      x-reservo-roles:
+        - manager
+        - staff
+      x-reservo-requirements: [FR-20]
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/MenuIdFilter'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 予約枠の一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags: [Slots]
+      operationId: createSlot
+      summary: 予約枠を作成する
+      description: |
+        **実行できる人：** 店舗管理者のみ（スタッフは`403`）
+
+        終了日時はメニューの所要時間から計算します。
+      x-reservo-roles:
+        - manager
+      x-reservo-requirements: [FR-20]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotCreate'
+      responses:
+        '201':
+          description: 作成した予約枠
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Slot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/slots/{slotId}:
+    parameters:
+      - $ref: '#/components/parameters/SlotId'
+    get:
+      tags: [Slots]
+      operationId: getSlot
+      summary: 予約枠を取得する
+      description: |
+        **実行できる人：** 店舗管理者、スタッフ
+      x-reservo-roles:
+        - manager
+        - staff
+      x-reservo-requirements: [FR-20]
+      responses:
+        '200':
+          description: 予約枠
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Slot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags: [Slots]
+      operationId: updateSlot
+      summary: 予約枠の定員や受付状態を変更する
+      description: |
+        **実行できる人：** 店舗管理者のみ（スタッフは`403`）
+
+        定員を確定済みの予約数より小さくすることはできません（`409`、`capacity-below-booked`）。
+      x-reservo-roles:
+        - manager
+      x-reservo-requirements: [FR-20, FR-22]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/SlotUpdate'
+      responses:
+        '200':
+          description: 更新後の予約枠
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Slot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/reservations:
+    get:
+      tags: [Reservations]
+      operationId: listReservations
+      summary: 日付を指定して予約の一覧を取得する
+      description: |
+        **実行できる人：** 店舗管理者、スタッフ
+
+        結果は開始時刻の昇順です。既定では仮予約（`pending`）を含みません。
+      x-reservo-roles:
+        - manager
+        - staff
+      x-reservo-requirements: [FR-23]
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: 店舗のタイムゾーンでの日付
+          schema:
+            type: string
+            format: date
+          example: '2026-12-05'
+        - name: status
+          in: query
+          description: 状態で絞り込む。複数指定できる
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/ReservationStatus'
+            default: [confirmed, cancelled]
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 予約の一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/reservations/{reservationId}:
+    parameters:
+      - $ref: '#/components/parameters/ReservationId'
+    get:
+      tags: [Reservations]
+      operationId: getReservation
+      summary: 予約を取得する
+      description: |
+        **実行できる人：** 店舗管理者、スタッフ
+      x-reservo-roles:
+        - manager
+        - staff
+      x-reservo-requirements: [FR-23]
+      responses:
+        '200':
+          description: 予約
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags: [Reservations]
+      operationId: updateReservation
+      summary: 確定済みの予約を変更する
+      description: |
+        **実行できる人：** 店舗管理者、スタッフ
+
+        予約枠を変更する場合は、元の枠の解放と新しい枠の確保を1つのトランザクションで行います。
+        新しい枠が満席なら`409`（`slot-full`）を返し、元の予約はそのまま残ります。
+        枠の変更は使用量イベントを発生させません（確定件数は増えないため）。
+      x-reservo-roles:
+        - manager
+        - staff
+      x-reservo-requirements: [FR-22, FR-23]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/ReservationUpdate'
+      responses:
+        '200':
+          description: 変更後の予約
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/reservations/{reservationId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ReservationId'
+    post:
+      tags: [Reservations]
+      operationId: cancelReservation
+      summary: 予約を取り消す
+      description: |
+        **実行できる人：** 店舗管理者、スタッフ
+
+        確定済みの予約を取り消し、予約枠を1つ解放します。課金の打ち消しは行いません（基本設計書 第4章、暫定）。
+        すでに取り消し済みの予約に対しては、何もせず`200`で現在の予約を返します。
+      x-reservo-roles:
+        - manager
+        - staff
+      x-reservo-requirements: [FR-23]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelRequest'
+      responses:
+        '200':
+          description: 取り消し後の予約
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  # ---------------------------------------------------------------------------
+  # 公開API
+  # ---------------------------------------------------------------------------
+  /public/{slug}:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    get:
+      tags: [Public]
+      operationId: getPublicShop
+      summary: 予約ページに表示する店舗の情報を取得する
+      description: |
+        **実行できる人：** 誰でも（ログイン不要。主な利用者は予約客）
+      x-reservo-roles:
+        - anyone
+      security: []
+      x-reservo-requirements: [FR-21]
+      responses:
+        '200':
+          description: 店舗の公開情報
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicShop'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /public/{slug}/slots:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    get:
+      tags: [Public]
+      operationId: listPublicSlots
+      summary: 空きのある予約枠を一覧する
+      x-reservo-roles:
+        - anyone
+      description: |
+        **実行できる人：** 誰でも（ログイン不要。主な利用者は予約客）
+
+        受付中かつ残りが1以上の枠だけを返します。期間は最大31日です。
+      security: []
+      x-reservo-requirements: [FR-21]
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/MenuIdFilter'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 空き枠の一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSlotList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /public/{slug}/reservations:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    post:
+      tags: [Public]
+      operationId: createPendingReservation
+      summary: 仮予約を作成し、確認メールを送る
+      x-reservo-roles:
+        - anyone
+      description: |
+        **実行できる人：** 誰でも（ログイン不要。主な利用者は予約客）
+
+        仮予約の時点では枠を確保しません（基本設計書 第4章）。確認メールのリンクから確定したときに、
+        条件付きで枠を埋めます。仮予約は30分で失効します。
+        同じ`Idempotency-Key`での再送には、最初のレスポンスをそのまま返します。
+      security: []
+      x-reservo-requirements: [FR-21]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicReservationCreate'
+      responses:
+        '202':
+          description: 仮予約を受け付け、確認メールを送った
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingReservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /public/{slug}/reservations/{reservationId}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+      - $ref: '#/components/parameters/ReservationId'
+    post:
+      tags: [Public]
+      operationId: confirmReservation
+      summary: 確認メールのトークンで予約を確定する
+      x-reservo-roles:
+        - anyone
+      description: |
+        **実行できる人：** メールのトークンを持つ人なら誰でも（主な利用者は予約客）
+
+        予約枠の消費、予約の確定、使用量イベントの記録を1つのトランザクションで行います（BL-03）。
+        すでに確定済みなら、何もせず`200`で現在の予約を返します（二重計上はしません）。
+        トークンはURLに載せず、ボディで送ります。
+      security: []
+      x-reservo-requirements: [FR-21, FR-22, BL-02, BL-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationToken'
+      responses:
+        '200':
+          description: 確定した予約
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/InvalidToken'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /public/{slug}/reservations/{reservationId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+      - $ref: '#/components/parameters/ReservationId'
+    post:
+      tags: [Public]
+      operationId: cancelReservationByCustomer
+      summary: 予約客が予約を取り消す
+      x-reservo-roles:
+        - anyone
+      description: |
+        **実行できる人：** メールのトークンを持つ人なら誰でも（主な利用者は予約客）
+
+        確定メールに含まれる取り消し用トークンを使います。すでに取り消し済みなら`200`を返します。
+      security: []
+      x-reservo-requirements: [FR-23]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationToken'
+      responses:
+        '200':
+          description: 取り消した予約
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/InvalidToken'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  # ---------------------------------------------------------------------------
+  # 管理API
+  # ---------------------------------------------------------------------------
+  /admin/tenants:
+    get:
+      tags: [Admin]
+      operationId: adminListTenants
+      summary: テナントの一覧を取得する
+      description: |
+        **実行できる人：** プラットフォーム運営者（IAM認証）
+      x-reservo-roles:
+        - platform-operator
+      security:
+        - sigv4: []
+      x-reservo-requirements: [FR-01]
+      parameters:
+        - name: status
+          in: query
+          description: 状態で絞り込む
+          schema:
+            $ref: '#/components/schemas/TenantStatus'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: テナントの一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTenantList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin]
+      operationId: adminCreateTenant
+      summary: テナントを作成し、オンボーディングを開始する
+      x-reservo-roles:
+        - platform-operator
+      description: |
+        **実行できる人：** プラットフォーム運営者（IAM認証）
+
+        オンボーディングのワークフローを開始し、すぐに`202`を返します。
+        進捗は`GET /admin/tenants/{tenantId}`の`status`で確認します（`provisioning`→`active`、失敗時は`failed`）。
+        Enterpriseプランでは専用スタックのデプロイを待つため、完了まで数分かかります。
+      security:
+        - sigv4: []
+      x-reservo-requirements: [FR-01, FR-03]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminTenantCreate'
+      responses:
+        '202':
+          description: オンボーディングを開始した
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTenant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/tenants/{tenantId}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [Admin]
+      operationId: adminGetTenant
+      summary: テナントを取得する
+      description: |
+        **実行できる人：** プラットフォーム運営者（IAM認証）
+      x-reservo-roles:
+        - platform-operator
+      security:
+        - sigv4: []
+      x-reservo-requirements: [FR-01]
+      responses:
+        '200':
+          description: テナント
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTenant'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Admin]
+      operationId: adminUpdateTenant
+      summary: テナントの停止、再開、プラン変更を行う
+      x-reservo-roles:
+        - platform-operator
+      description: |
+        **実行できる人：** プラットフォーム運営者（IAM認証）
+
+        `status`は`active`と`suspended`の間でだけ変更できます。
+        poolとsiloをまたぐプラン変更（Standard⇔Enterprise）はフェーズ3で対応し、それまでは`409`を返します。
+      security:
+        - sigv4: []
+      x-reservo-requirements: [FR-02, FR-33]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/AdminTenantUpdate'
+      responses:
+        '200':
+          description: 更新後のテナント
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTenant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+    delete:
+      tags: [Admin]
+      operationId: adminDeleteTenant
+      summary: テナントを削除する
+      x-reservo-roles:
+        - platform-operator
+      description: |
+        **実行できる人：** プラットフォーム運営者（IAM認証）
+
+        テナントを停止したうえで、削除のワークフローを開始し`202`を返します。
+        poolではテナントのアイテムを削除し、siloでは専用キーを無効化してからスタックを削除します（FR-05）。
+        使用量台帳は削除しません（ADR-005）。
+      security:
+        - sigv4: []
+      x-reservo-requirements: [FR-02, FR-05]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '202':
+          description: 削除を開始した
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTenant'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+
+components:
+  securitySchemes:
+    cognitoJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        CognitoのIDトークン。`custom:tenant_id`と`custom:role`をLambdaオーソライザーが検証し、
+        テナントとロールを決めます（ADR-002）。
+    sigv4:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: プラットフォーム運営者のIAM認証情報によるSigV4署名
+      x-amazon-apigateway-authtype: awsSigv4
+
+  parameters:
+    TenantId:
+      name: tenantId
+      in: path
+      required: true
+      description: テナントID
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: スタッフのユーザーID（CognitoのsubのUUID）
+      schema:
+        type: string
+        format: uuid
+    MenuId:
+      name: menuId
+      in: path
+      required: true
+      description: メニューID
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    SlotId:
+      name: slotId
+      in: path
+      required: true
+      description: 予約枠ID
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    ReservationId:
+      name: reservationId
+      in: path
+      required: true
+      description: 予約ID
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    Slug:
+      name: slug
+      in: path
+      required: true
+      description: 店舗の公開URLに使う識別子
+      schema:
+        $ref: '#/components/schemas/Slug'
+    From:
+      name: from
+      in: query
+      required: true
+      description: 期間の開始（この日時を含む）
+      schema:
+        type: string
+        format: date-time
+      example: '2026-12-01T00:00:00+09:00'
+    To:
+      name: to
+      in: query
+      required: true
+      description: 期間の終了（この日時を含まない）。`from`から最大31日
+      schema:
+        type: string
+        format: date-time
+      example: '2026-12-08T00:00:00+09:00'
+    MenuIdFilter:
+      name: menuId
+      in: query
+      description: メニューで絞り込む
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    Cursor:
+      name: cursor
+      in: query
+      description: 前のレスポンスの`nextCursor`
+      schema:
+        type: string
+        maxLength: 2048
+    Limit:
+      name: limit
+      in: query
+      description: 1ページの最大件数
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: 取得時の`ETag`。一致しない場合は`412`
+      schema:
+        type: string
+      example: '"v3"'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: クライアントが生成する一意なキー（UUID推奨）。24時間保持します
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 64
+        pattern: '^[A-Za-z0-9_-]+$'
+      example: 3f1c9a7e-2b4d-4c8e-9f10-6a2b7c3d4e5f
+
+  headers:
+    ETag:
+      description: リソースのバージョン。更新時の`If-Match`に渡す
+      schema:
+        type: string
+      example: '"v3"'
+    Location:
+      description: 作成したリソースのURL
+      schema:
+        type: string
+        format: uri-reference
+    RetryAfter:
+      description: 再試行までに待つ秒数
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    BadRequest:
+      description: リクエストの形式や値が不正
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/validation-error
+            title: 入力内容に誤りがあります
+            status: 400
+            errors:
+              - pointer: /capacity
+                detail: 1以上の整数を指定してください
+    Unauthorized:
+      description: 認証情報が無い、または無効
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/unauthenticated
+            title: ログインが必要です
+            status: 401
+    Forbidden:
+      description: 権限が無い、またはテナントが停止中
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/forbidden
+            title: この操作を行う権限がありません
+            status: 403
+    InvalidToken:
+      description: 予約客のトークンが無効、または期限切れ
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/token-invalid
+            title: リンクが無効か、有効期限が切れています
+            status: 403
+    NotFound:
+      description: リソースが存在しない（他テナントのリソースを含む）
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/not-found
+            title: 見つかりません
+            status: 404
+    Conflict:
+      description: 現在の状態では実行できない（満席、状態の不一致、重複など）
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/slot-full
+            title: この枠は満席になりました
+            status: 409
+    PreconditionFailed:
+      description: '`If-Match`がリソースの現在のバージョンと一致しない'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/version-mismatch
+            title: 他の人が先に更新しました。再読み込みしてください
+            status: 412
+    IdempotencyKeyReused:
+      description: 同じ`Idempotency-Key`が、異なる内容のリクエストに使われた
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/idempotency-key-reused
+            title: 同じキーが別のリクエストに使われています
+            status: 422
+    PreconditionRequired:
+      description: 必須のヘッダー（`If-Match`または`Idempotency-Key`）が無い
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/precondition-required
+            title: If-Matchヘッダーが必要です
+            status: 428
+    TooManyRequests:
+      description: レート制限を超えた
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.reservo.app/problems/rate-limited
+            title: リクエストが多すぎます
+            status: 429
+
+  schemas:
+    # --- 共通 ---------------------------------------------------------------
+    Ulid:
+      type: string
+      description: ULID（Crockford Base32、26文字）
+      pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+      examples: [01JDQ8K3ZB4X7M2N5P6R8S9T0V]
+    Slug:
+      type: string
+      description: 英小文字、数字、ハイフン。先頭と末尾はハイフン不可
+      minLength: 3
+      maxLength: 40
+      pattern: '^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$'
+      examples: [salon-a]
+    Version:
+      type: integer
+      description: 楽観ロック用のバージョン番号。ETagはこの値から作る
+      minimum: 1
+      readOnly: true
+    Timestamps:
+      type: object
+      required: [createdAt, updatedAt]
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          examples:
+            - '2026-11-28T10:00:00+09:00'
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          examples:
+            - '2026-11-28T15:30:00+09:00'
+    Plan:
+      type: string
+      enum: [free, standard, enterprise]
+      description: 契約プラン。`enterprise`はsiloモデル
+    Problem:
+      type: object
+      description: |
+        RFC 9457 Problem Details。`type`は次のいずれかです。
+
+        | type（末尾） | status | 意味 |
+        | --- | --- | --- |
+        | validation-error | 400 | 入力の形式や値が不正。`errors`に項目ごとの理由 |
+        | unauthenticated | 401 | 認証情報が無い、または無効 |
+        | forbidden | 403 | 権限が無い |
+        | tenant-suspended | 403 | テナントが停止中 |
+        | token-invalid | 403 | 予約客のトークンが無効、または期限切れ |
+        | not-found | 404 | 存在しない（他テナントのリソースを含む） |
+        | slot-full | 409 | 予約枠が満席 |
+        | slot-closed | 409 | 予約枠の受付が停止している |
+        | reservation-expired | 409 | 仮予約の有効期限が切れた |
+        | invalid-state | 409 | 現在の状態では実行できない（取り消し済みの予約の変更など） |
+        | capacity-below-booked | 409 | 定員を確定済みの数より小さくしようとした |
+        | menu-inactive | 409 | 受付を停止したメニューを指定した |
+        | slug-taken | 409 | slugがすでに使われている |
+        | email-taken | 409 | メールアドレスがすでに登録されている |
+        | last-manager | 409 | 最後の店舗管理者は削除できない |
+        | plan-change-unsupported | 409 | poolとsiloをまたぐプラン変更（フェーズ3まで未対応） |
+        | version-mismatch | 412 | `If-Match`が一致しない |
+        | idempotency-key-reused | 422 | 同じ`Idempotency-Key`が別の内容に使われた |
+        | precondition-required | 428 | `If-Match`または`Idempotency-Key`が無い |
+        | rate-limited | 429 | レート制限を超えた |
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+          examples: [https://docs.reservo.app/problems/slot-full]
+        title:
+          type: string
+          description: 利用者に表示できる短い説明
+          examples:
+            - この枠は満席になりました
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          examples:
+            - 409
+        detail:
+          type: string
+          description: この発生に固有の説明
+        instance:
+          type: string
+          description: リクエストID。問い合わせ時に使う
+          examples:
+            - c6f1e1a2-7b3d-4f5e-9a8b-0c1d2e3f4a5b
+        errors:
+          type: array
+          description: '`validation-error`のときの項目ごとの理由'
+          items:
+            type: object
+            required: [pointer, detail]
+            properties:
+              pointer:
+                type: string
+                description: 問題のある項目のJSON Pointer
+                examples: [/customer/email]
+              detail:
+                type: string
+
+    # --- テナント（テナントAPI） ---------------------------------------------
+    TenantStatus:
+      type: string
+      enum: [provisioning, active, suspended, deleting, deleted, failed]
+    Tenant:
+      allOf:
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [tenantId, slug, name, plan, timezone, contactEmail, version]
+          properties:
+            tenantId:
+              $ref: '#/components/schemas/Ulid'
+            slug:
+              $ref: '#/components/schemas/Slug'
+            name:
+              type: string
+              maxLength: 100
+              examples: [ヘアサロンA]
+            plan:
+              $ref: '#/components/schemas/Plan'
+            timezone:
+              type: string
+              description: IANAのタイムゾーン名
+              examples: [Asia/Tokyo]
+            contactEmail:
+              type: string
+              format: email
+              examples:
+                - owner@salon-a.example
+            description:
+              type: string
+              maxLength: 1000
+              description: 予約ページに表示する紹介文
+              examples:
+                - 駅から徒歩3分の小さな美容室です。
+            version:
+              $ref: '#/components/schemas/Version'
+    TenantUpdate:
+      type: object
+      description: 指定した項目だけを更新する（JSON Merge Patch）。slugとプランはここでは変更できない
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples:
+            - ヘアサロンA 渋谷店
+        contactEmail:
+          type: string
+          format: email
+          examples:
+            - owner@salon-a.example
+        description:
+          type: string
+          maxLength: 1000
+
+    # --- スタッフ -------------------------------------------------------------
+          examples:
+            - 駅から徒歩3分の小さな美容室です。
+    Role:
+      type: string
+      enum: [manager, staff]
+      description: '`manager`は店舗管理者、`staff`はスタッフ'
+    Staff:
+      type: object
+      required: [userId, email, displayName, role, status, createdAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          examples:
+            - 2c4a230c-5085-4924-a3e1-25fb4fc5965b
+        email:
+          type: string
+          format: email
+          examples:
+            - misaki.tanaka@salon-a.example
+        displayName:
+          type: string
+          maxLength: 50
+          examples:
+            - 田中 美咲
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          type: string
+          enum: [invited, active]
+          description: '`invited`は招待メールを送ったが、まだ初回ログインしていない状態'
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          examples:
+            - '2026-11-28T10:00:00+09:00'
+    StaffCreate:
+      type: object
+      required: [email, displayName]
+      properties:
+        email:
+          type: string
+          format: email
+          examples:
+            - misaki.tanaka@salon-a.example
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          examples:
+            - 田中 美咲
+        role:
+          allOf:
+            - $ref: '#/components/schemas/Role'
+          default: staff
+    StaffList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Staff'
+        nextCursor:
+          type: string
+
+    # --- メニュー -------------------------------------------------------------
+    Menu:
+      allOf:
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [menuId, name, durationMinutes, priceJpy, active, version]
+          properties:
+            menuId:
+              $ref: '#/components/schemas/Ulid'
+            name:
+              type: string
+              maxLength: 100
+              examples: [カット]
+            description:
+              type: string
+              maxLength: 1000
+              examples:
+                - シャンプーとブローを含みます。
+            durationMinutes:
+              type: integer
+              minimum: 5
+              maximum: 480
+              multipleOf: 5
+              examples: [60]
+            priceJpy:
+              type: integer
+              minimum: 0
+              description: 税込価格（円）。表示用で、Reservoは決済しない
+              examples: [5500]
+            active:
+              type: boolean
+              description: '`false`なら新しい予約枠を作れず、公開ページにも表示しない'
+            version:
+              $ref: '#/components/schemas/Version'
+    MenuCreate:
+      type: object
+      required: [name, durationMinutes, priceJpy]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples:
+            - カット
+        description:
+          type: string
+          maxLength: 1000
+          examples:
+            - シャンプーとブローを含みます。
+        durationMinutes:
+          type: integer
+          minimum: 5
+          maximum: 480
+          multipleOf: 5
+          examples:
+            - 60
+        priceJpy:
+          type: integer
+          minimum: 0
+          examples:
+            - 5500
+    MenuUpdate:
+      type: object
+      description: 所要時間の変更は、すでに作成済みの予約枠には影響しない
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        durationMinutes:
+          type: integer
+          minimum: 5
+          maximum: 480
+          multipleOf: 5
+        priceJpy:
+          type: integer
+          minimum: 0
+          examples:
+            - 6000
+        active:
+          type: boolean
+    MenuList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Menu'
+        nextCursor:
+          type: string
+
+    # --- 予約枠 ---------------------------------------------------------------
+    SlotStatus:
+      type: string
+      enum: [open, closed]
+      description: '`closed`の枠は新しい予約を受け付けない（確定済みの予約は残る）'
+    Slot:
+      allOf:
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [slotId, menuId, startAt, endAt, capacity, bookedCount, remaining, status, version]
+          properties:
+            slotId:
+              $ref: '#/components/schemas/Ulid'
+            menuId:
+              $ref: '#/components/schemas/Ulid'
+            startAt:
+              type: string
+              format: date-time
+              examples:
+                - '2026-12-05T14:00:00+09:00'
+            endAt:
+              type: string
+              format: date-time
+              readOnly: true
+              examples:
+                - '2026-12-05T15:00:00+09:00'
+            capacity:
+              type: integer
+              minimum: 1
+              maximum: 100
+              examples:
+                - 2
+            bookedCount:
+              type: integer
+              minimum: 0
+              readOnly: true
+              description: 確定済みの予約数
+              examples:
+                - 1
+            remaining:
+              type: integer
+              minimum: 0
+              readOnly: true
+              description: '`capacity - bookedCount`'
+              examples:
+                - 1
+            status:
+              $ref: '#/components/schemas/SlotStatus'
+            version:
+              $ref: '#/components/schemas/Version'
+    SlotCreate:
+      type: object
+      required: [menuId, startAt, capacity]
+      properties:
+        menuId:
+          $ref: '#/components/schemas/Ulid'
+        startAt:
+          type: string
+          format: date-time
+          description: 未来の日時。5分単位
+          examples:
+            - '2026-12-05T14:00:00+09:00'
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 100
+          examples:
+            - 2
+    SlotUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 100
+          examples:
+            - 3
+        status:
+          $ref: '#/components/schemas/SlotStatus'
+    SlotList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+        nextCursor:
+          type: string
+
+    # --- 予約 -----------------------------------------------------------------
+    ReservationStatus:
+      type: string
+      enum: [pending, confirmed, cancelled]
+      description: '`pending`は仮予約（メール確認待ち）'
+    Customer:
+      type: object
+      description: 予約客の情報。個人情報のため、ログや使用量イベントには含めない
+      required: [name, email]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+          examples:
+            - 佐藤 健
+        email:
+          type: string
+          format: email
+          examples:
+            - ken.sato@example.com
+        phone:
+          type: string
+          description: E.164形式
+          pattern: '^\+[1-9][0-9]{6,14}$'
+          examples: ['+819012345678']
+    Reservation:
+      allOf:
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [reservationId, slotId, menuId, startAt, endAt, status, customer, version]
+          properties:
+            reservationId:
+              $ref: '#/components/schemas/Ulid'
+            slotId:
+              $ref: '#/components/schemas/Ulid'
+            menuId:
+              $ref: '#/components/schemas/Ulid'
+            menuName:
+              type: string
+              readOnly: true
+              examples:
+                - カット
+            startAt:
+              type: string
+              format: date-time
+              readOnly: true
+              examples:
+                - '2026-12-05T14:00:00+09:00'
+            endAt:
+              type: string
+              format: date-time
+              readOnly: true
+              examples:
+                - '2026-12-05T15:00:00+09:00'
+            status:
+              $ref: '#/components/schemas/ReservationStatus'
+            customer:
+              $ref: '#/components/schemas/Customer'
+            note:
+              type: string
+              maxLength: 500
+              description: 予約客からの要望、またはスタッフのメモ
+              examples:
+                - 前髪は短めでお願いします。
+            confirmedAt:
+              type: string
+              format: date-time
+              readOnly: true
+              examples:
+                - '2026-11-28T10:05:00+09:00'
+            cancelledAt:
+              type: string
+              format: date-time
+              readOnly: true
+              examples:
+                - '2026-11-30T09:00:00+09:00'
+            cancelledBy:
+              type: string
+              enum: [customer, staff]
+              readOnly: true
+            cancelReason:
+              type: string
+              maxLength: 200
+              readOnly: true
+              examples:
+                - 体調不良のため
+            version:
+              $ref: '#/components/schemas/Version'
+    ReservationUpdate:
+      type: object
+      description: 確定済み（`confirmed`）の予約だけを変更できる
+      minProperties: 1
+      properties:
+        slotId:
+          allOf:
+            - $ref: '#/components/schemas/Ulid'
+          description: 移動先の予約枠。同じテナントの、受付中の枠に限る
+        note:
+          type: string
+          maxLength: 500
+          examples:
+            - 前髪は短めでお願いします。
+    CancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          examples:
+            - 体調不良のため
+    ReservationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reservation'
+        nextCursor:
+          type: string
+
+    # --- 公開API --------------------------------------------------------------
+    PublicShop:
+      type: object
+      required: [slug, name, timezone]
+      properties:
+        slug:
+          $ref: '#/components/schemas/Slug'
+        name:
+          type: string
+          examples:
+            - ヘアサロンA
+        description:
+          type: string
+          examples:
+            - 駅から徒歩3分の小さな美容室です。
+        timezone:
+          type: string
+          examples: [Asia/Tokyo]
+    PublicSlot:
+      type: object
+      required: [slotId, startAt, endAt, remaining, menu]
+      properties:
+        slotId:
+          $ref: '#/components/schemas/Ulid'
+        startAt:
+          type: string
+          format: date-time
+          examples:
+            - '2026-12-05T14:00:00+09:00'
+        endAt:
+          type: string
+          format: date-time
+          examples:
+            - '2026-12-05T15:00:00+09:00'
+        remaining:
+          type: integer
+          minimum: 1
+          examples:
+            - 1
+        menu:
+          type: object
+          required: [menuId, name, durationMinutes, priceJpy]
+          properties:
+            menuId:
+              $ref: '#/components/schemas/Ulid'
+            name:
+              type: string
+            description:
+              type: string
+            durationMinutes:
+              type: integer
+            priceJpy:
+              type: integer
+    PublicSlotList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicSlot'
+        nextCursor:
+          type: string
+    PublicReservationCreate:
+      type: object
+      required: [slotId, customer]
+      properties:
+        slotId:
+          $ref: '#/components/schemas/Ulid'
+        customer:
+          $ref: '#/components/schemas/Customer'
+        note:
+          type: string
+          maxLength: 500
+          examples:
+            - 前髪は短めでお願いします。
+    PendingReservation:
+      type: object
+      required: [reservationId, status, expiresAt]
+      properties:
+        reservationId:
+          $ref: '#/components/schemas/Ulid'
+        status:
+          type: string
+          const: pending
+        expiresAt:
+          type: string
+          format: date-time
+          description: この時刻までに確認メールのリンクから確定する必要がある（作成から30分）
+          examples:
+            - '2026-11-28T10:30:00+09:00'
+    ReservationToken:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: メールのリンクに含まれる一回限りのトークン。サーバーはハッシュだけを保存する
+          minLength: 32
+          maxLength: 128
+          examples:
+            - q8Jx2mT4vN7pR1sW5yZ9bC3dF6gH0kL2
+    PublicReservation:
+      type: object
+      description: 予約客に返す予約の情報。連絡先などの個人情報は含めない
+      required: [reservationId, status, startAt, endAt, menuName, shopName]
+      properties:
+        reservationId:
+          $ref: '#/components/schemas/Ulid'
+        status:
+          $ref: '#/components/schemas/ReservationStatus'
+        startAt:
+          type: string
+          format: date-time
+          examples:
+            - '2026-12-05T14:00:00+09:00'
+        endAt:
+          type: string
+          format: date-time
+          examples:
+            - '2026-12-05T15:00:00+09:00'
+        menuName:
+          type: string
+          examples:
+            - カット
+        shopName:
+          type: string
+
+    # --- 管理API --------------------------------------------------------------
+          examples:
+            - ヘアサロンA
+    Isolation:
+      type: string
+      enum: [pool, silo]
+      description: 分離方式。プランから決まり、直接は指定できない
+    AdminTenant:
+      allOf:
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [tenantId, slug, name, plan, isolation, status, timezone, version]
+          properties:
+            tenantId:
+              $ref: '#/components/schemas/Ulid'
+            slug:
+              $ref: '#/components/schemas/Slug'
+            name:
+              type: string
+              examples:
+                - ヘアサロンA
+            plan:
+              $ref: '#/components/schemas/Plan'
+            isolation:
+              $ref: '#/components/schemas/Isolation'
+            status:
+              $ref: '#/components/schemas/TenantStatus'
+            timezone:
+              type: string
+              examples:
+                - Asia/Tokyo
+            failureReason:
+              type: string
+              description: '`status`が`failed`のときの理由'
+            version:
+              $ref: '#/components/schemas/Version'
+    AdminTenantCreate:
+      type: object
+      required: [slug, name, plan, managerEmail, managerName]
+      properties:
+        slug:
+          $ref: '#/components/schemas/Slug'
+          examples:
+            - salon-a
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples:
+            - ヘアサロンA
+        plan:
+          $ref: '#/components/schemas/Plan'
+          examples:
+            - standard
+        timezone:
+          type: string
+          default: Asia/Tokyo
+        managerEmail:
+          type: string
+          format: email
+          description: 最初の店舗管理者のメールアドレス。招待メールを送る
+          examples:
+            - owner@salon-a.example
+        managerName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          examples:
+            - 山田 花子
+    AdminTenantUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        status:
+          type: string
+          enum: [active, suspended]
+        plan:
+          $ref: '#/components/schemas/Plan'
+    AdminTenantList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTenant'
+        nextCursor:
+          type: string
