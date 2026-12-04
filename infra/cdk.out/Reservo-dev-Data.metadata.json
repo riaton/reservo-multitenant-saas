@@ -1,0 +1,299 @@
+{
+  "/Reservo-dev-Data": [
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:25:14)",
+        "...node internals..."
+      ]
+    },
+    {
+      "type": "aws:cdk:templateFile",
+      "data": "Reservo-dev-Data.template.json"
+    },
+    {
+      "type": "aws:cdk:stack-tags",
+      "data": [
+        {
+          "key": "project",
+          "value": "reservo"
+        },
+        {
+          "key": "stage",
+          "value": "dev"
+        }
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/TenantRegistry": [
+    {
+      "type": "aws:cdk:hasPhysicalName",
+      "data": {
+        "Ref": "TenantRegistryB24AF5F3"
+      }
+    }
+  ],
+  "/Reservo-dev-Data/PoolTenantData": [
+    {
+      "type": "aws:cdk:hasPhysicalName",
+      "data": {
+        "Ref": "PoolTenantData13AAD13A"
+      }
+    }
+  ],
+  "/Reservo-dev-Data/UsageLedger": [
+    {
+      "type": "aws:cdk:hasPhysicalName",
+      "data": {
+        "Ref": "UsageLedgerF0DE0EEB"
+      }
+    }
+  ],
+  "/Reservo-dev-Data/BillingView": [
+    {
+      "type": "aws:cdk:hasPhysicalName",
+      "data": {
+        "Ref": "BillingView8452C5D4"
+      }
+    }
+  ],
+  "/Reservo-dev-Data/BootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "BootstrapVersion"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/CheckBootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CheckBootstrapVersion"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/PlatformKey/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "PlatformKey9FD66B6F"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Key2 in .pnpm...",
+        "key (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:31:7)",
+        "new DataStack (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:33:24)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:25:14)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/PoolKey/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "PoolKey2FC17520"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Key2 in .pnpm...",
+        "key (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:31:7)",
+        "new DataStack (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:34:20)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:25:14)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/TenantRegistry/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TenantRegistryB24AF5F3"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Table2 in .pnpm...",
+        "table (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:37:7)",
+        "new DataStack (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:50:27)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:25:14)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/PoolTenantData/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "PoolTenantData13AAD13A"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Table2 in .pnpm...",
+        "table (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:37:7)",
+        "new DataStack (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:57:22)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:25:14)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/UsageLedger/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "UsageLedgerF0DE0EEB"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Table2 in .pnpm...",
+        "table (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:37:7)",
+        "new DataStack (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:65:24)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:25:14)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/BillingView/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "BillingView8452C5D4"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Table2 in .pnpm...",
+        "table (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:37:7)",
+        "new DataStack (/Users/riatoneo/Desktop/reservo/infra/lib/data-stack.ts:70:24)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:25:14)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/CDKMetadata/Default": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CDKMetadata"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm, node internals...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/Exports/Output{\"Fn::GetAtt\":[\"PoolTenantData13AAD13A\",\"Arn\"]}": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ExportsOutputFnGetAttPoolTenantData13AAD13AArn852C58C6"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/Exports/Output{\"Fn::GetAtt\":[\"UsageLedgerF0DE0EEB\",\"Arn\"]}": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ExportsOutputFnGetAttUsageLedgerF0DE0EEBArnF19ADC20"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/Exports/Output{\"Fn::GetAtt\":[\"PoolKey2FC17520\",\"Arn\"]}": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ExportsOutputFnGetAttPoolKey2FC17520Arn6931F171"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/Exports/Output{\"Fn::GetAtt\":[\"PlatformKey9FD66B6F\",\"Arn\"]}": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ExportsOutputFnGetAttPlatformKey9FD66B6FArn6B84F09A"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/Exports/Output{\"Ref\":\"PoolTenantData13AAD13A\"}": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ExportsOutputRefPoolTenantData13AAD13AD6C44531"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/Exports/Output{\"Ref\":\"UsageLedgerF0DE0EEB\"}": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ExportsOutputRefUsageLedgerF0DE0EEBEC4F019D"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/Exports/Output{\"Fn::GetAtt\":[\"TenantRegistryB24AF5F3\",\"Arn\"]}": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ExportsOutputFnGetAttTenantRegistryB24AF5F3Arn14EC6741"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Data/Exports/Output{\"Ref\":\"TenantRegistryB24AF5F3\"}": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ExportsOutputRefTenantRegistryB24AF5F3D763CF4F"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ]
+}

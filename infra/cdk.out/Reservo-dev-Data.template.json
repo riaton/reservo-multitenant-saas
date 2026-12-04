@@ -1,0 +1,491 @@
+{
+ "Resources": {
+  "PlatformKey9FD66B6F": {
+   "Type": "AWS::KMS::Key",
+   "Properties": {
+    "Description": "Reservo: プラットフォーム運営者のデータ（テナント台帳、使用量台帳、課金ビュー）",
+    "EnableKeyRotation": true,
+    "KeyPolicy": {
+     "Statement": [
+      {
+       "Action": "kms:*",
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::Join": [
+          "",
+          [
+           "arn:",
+           {
+            "Ref": "AWS::Partition"
+           },
+           ":iam::649241307730:root"
+          ]
+         ]
+        }
+       },
+       "Resource": "*"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Data/PlatformKey/Resource"
+   }
+  },
+  "PoolKey2FC17520": {
+   "Type": "AWS::KMS::Key",
+   "Properties": {
+    "Description": "Reservo: pool（Free・Standard）のテナントデータ",
+    "EnableKeyRotation": true,
+    "KeyPolicy": {
+     "Statement": [
+      {
+       "Action": "kms:*",
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::Join": [
+          "",
+          [
+           "arn:",
+           {
+            "Ref": "AWS::Partition"
+           },
+           ":iam::649241307730:root"
+          ]
+         ]
+        }
+       },
+       "Resource": "*"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Data/PoolKey/Resource"
+   }
+  },
+  "TenantRegistryB24AF5F3": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "PK",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "SK",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "slug",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexName": "BySlug",
+      "KeySchema": [
+       {
+        "AttributeName": "slug",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "KeySchema": [
+     {
+      "AttributeName": "PK",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "SK",
+      "KeyType": "RANGE"
+     }
+    ],
+    "PointInTimeRecoverySpecification": {
+     "PointInTimeRecoveryEnabled": true
+    },
+    "SSESpecification": {
+     "KMSMasterKeyId": {
+      "Fn::GetAtt": [
+       "PlatformKey9FD66B6F",
+       "Arn"
+      ]
+     },
+     "SSEEnabled": true,
+     "SSEType": "KMS"
+    },
+    "TableName": "ReservoTenants",
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Data/TenantRegistry/Resource"
+   }
+  },
+  "PoolTenantData13AAD13A": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "PK",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "SK",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "GSI1PK",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "GSI1SK",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexName": "GSI1",
+      "KeySchema": [
+       {
+        "AttributeName": "GSI1PK",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "GSI1SK",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "KeySchema": [
+     {
+      "AttributeName": "PK",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "SK",
+      "KeyType": "RANGE"
+     }
+    ],
+    "PointInTimeRecoverySpecification": {
+     "PointInTimeRecoveryEnabled": true
+    },
+    "SSESpecification": {
+     "KMSMasterKeyId": {
+      "Fn::GetAtt": [
+       "PoolKey2FC17520",
+       "Arn"
+      ]
+     },
+     "SSEEnabled": true,
+     "SSEType": "KMS"
+    },
+    "TableName": "ReservoTenantData",
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ],
+    "TimeToLiveSpecification": {
+     "AttributeName": "expiresAt",
+     "Enabled": true
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Data/PoolTenantData/Resource"
+   }
+  },
+  "UsageLedgerF0DE0EEB": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "PK",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "SK",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "PK",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "SK",
+      "KeyType": "RANGE"
+     }
+    ],
+    "PointInTimeRecoverySpecification": {
+     "PointInTimeRecoveryEnabled": true
+    },
+    "SSESpecification": {
+     "KMSMasterKeyId": {
+      "Fn::GetAtt": [
+       "PlatformKey9FD66B6F",
+       "Arn"
+      ]
+     },
+     "SSEEnabled": true,
+     "SSEType": "KMS"
+    },
+    "StreamSpecification": {
+     "StreamViewType": "NEW_IMAGE"
+    },
+    "TableName": "ReservoUsageLedger",
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Data/UsageLedger/Resource"
+   }
+  },
+  "BillingView8452C5D4": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "PK",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "SK",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "PK",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "SK",
+      "KeyType": "RANGE"
+     }
+    ],
+    "PointInTimeRecoverySpecification": {
+     "PointInTimeRecoveryEnabled": true
+    },
+    "SSESpecification": {
+     "KMSMasterKeyId": {
+      "Fn::GetAtt": [
+       "PlatformKey9FD66B6F",
+       "Arn"
+      ]
+     },
+     "SSEEnabled": true,
+     "SSEType": "KMS"
+    },
+    "TableName": "ReservoBillingView",
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Data/BillingView/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/yXIsQrCMBCA4WfpfjklUnR37Fbd5ZKckKZJoNdaQsi7F3X6P36N+nrDc0e7KOuCmr3B+ljJBqBdXjVEwTpwgfs7DVwauJIoZmewPsnM/P0/tAYjS94Wyw1SdoyTnD5ao75g303ivVq2tPrIOP57AHp6Go17AAAA"
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Data/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "ExportsOutputFnGetAttPoolTenantData13AAD13AArn852C58C6": {
+   "Value": {
+    "Fn::GetAtt": [
+     "PoolTenantData13AAD13A",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "Reservo-dev-Data:ExportsOutputFnGetAttPoolTenantData13AAD13AArn852C58C6"
+   }
+  },
+  "ExportsOutputFnGetAttUsageLedgerF0DE0EEBArnF19ADC20": {
+   "Value": {
+    "Fn::GetAtt": [
+     "UsageLedgerF0DE0EEB",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "Reservo-dev-Data:ExportsOutputFnGetAttUsageLedgerF0DE0EEBArnF19ADC20"
+   }
+  },
+  "ExportsOutputFnGetAttPoolKey2FC17520Arn6931F171": {
+   "Value": {
+    "Fn::GetAtt": [
+     "PoolKey2FC17520",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "Reservo-dev-Data:ExportsOutputFnGetAttPoolKey2FC17520Arn6931F171"
+   }
+  },
+  "ExportsOutputFnGetAttPlatformKey9FD66B6FArn6B84F09A": {
+   "Value": {
+    "Fn::GetAtt": [
+     "PlatformKey9FD66B6F",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "Reservo-dev-Data:ExportsOutputFnGetAttPlatformKey9FD66B6FArn6B84F09A"
+   }
+  },
+  "ExportsOutputRefPoolTenantData13AAD13AD6C44531": {
+   "Value": {
+    "Ref": "PoolTenantData13AAD13A"
+   },
+   "Export": {
+    "Name": "Reservo-dev-Data:ExportsOutputRefPoolTenantData13AAD13AD6C44531"
+   }
+  },
+  "ExportsOutputRefUsageLedgerF0DE0EEBEC4F019D": {
+   "Value": {
+    "Ref": "UsageLedgerF0DE0EEB"
+   },
+   "Export": {
+    "Name": "Reservo-dev-Data:ExportsOutputRefUsageLedgerF0DE0EEBEC4F019D"
+   }
+  },
+  "ExportsOutputFnGetAttTenantRegistryB24AF5F3Arn14EC6741": {
+   "Value": {
+    "Fn::GetAtt": [
+     "TenantRegistryB24AF5F3",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "Reservo-dev-Data:ExportsOutputFnGetAttTenantRegistryB24AF5F3Arn14EC6741"
+   }
+  },
+  "ExportsOutputRefTenantRegistryB24AF5F3D763CF4F": {
+   "Value": {
+    "Ref": "TenantRegistryB24AF5F3"
+   },
+   "Export": {
+    "Name": "Reservo-dev-Data:ExportsOutputRefTenantRegistryB24AF5F3D763CF4F"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

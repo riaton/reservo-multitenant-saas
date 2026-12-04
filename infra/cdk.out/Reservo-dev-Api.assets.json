@@ -1,0 +1,51 @@
+{
+  "version": "55.0.0",
+  "files": {
+    "0ab422bd6f6539a3f3592721674bcd6f6230efae0ff216d97468fd3af82b7590": {
+      "displayName": "GetTenantFunction/Code",
+      "source": {
+        "path": "asset.0ab422bd6f6539a3f3592721674bcd6f6230efae0ff216d97468fd3af82b7590",
+        "packaging": "zip"
+      },
+      "destinations": {
+        "649241307730-ap-northeast-1-cf79e69b": {
+          "bucketName": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
+          "objectKey": "0ab422bd6f6539a3f3592721674bcd6f6230efae0ff216d97468fd3af82b7590.zip",
+          "region": "ap-northeast-1",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-file-publishing-role-649241307730-ap-northeast-1"
+        }
+      }
+    },
+    "bfcc2de7674fb9f5fbda2d5a2b6261c9a388578e8666a4f092887e3abd69094b": {
+      "displayName": "AuthorizerFunction/Code",
+      "source": {
+        "path": "asset.bfcc2de7674fb9f5fbda2d5a2b6261c9a388578e8666a4f092887e3abd69094b",
+        "packaging": "zip"
+      },
+      "destinations": {
+        "649241307730-ap-northeast-1-465831b9": {
+          "bucketName": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
+          "objectKey": "bfcc2de7674fb9f5fbda2d5a2b6261c9a388578e8666a4f092887e3abd69094b.zip",
+          "region": "ap-northeast-1",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-file-publishing-role-649241307730-ap-northeast-1"
+        }
+      }
+    },
+    "7ca23761fee77b90c1d4bca871c7a13d4383e702bdb1d11c8f94db3b29b18424": {
+      "displayName": "Reservo-dev-Api Template",
+      "source": {
+        "path": "Reservo-dev-Api.template.json",
+        "packaging": "file"
+      },
+      "destinations": {
+        "649241307730-ap-northeast-1-f5ae7c65": {
+          "bucketName": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
+          "objectKey": "7ca23761fee77b90c1d4bca871c7a13d4383e702bdb1d11c8f94db3b29b18424.json",
+          "region": "ap-northeast-1",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-file-publishing-role-649241307730-ap-northeast-1"
+        }
+      }
+    }
+  },
+  "dockerImages": {}
+}

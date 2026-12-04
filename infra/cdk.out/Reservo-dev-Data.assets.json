@@ -1,0 +1,21 @@
+{
+  "version": "55.0.0",
+  "files": {
+    "7690214931eaeda19d8f004c43ae8d4df36e07bedc0db3651aa98154273c657a": {
+      "displayName": "Reservo-dev-Data Template",
+      "source": {
+        "path": "Reservo-dev-Data.template.json",
+        "packaging": "file"
+      },
+      "destinations": {
+        "649241307730-ap-northeast-1-9889599c": {
+          "bucketName": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
+          "objectKey": "7690214931eaeda19d8f004c43ae8d4df36e07bedc0db3651aa98154273c657a.json",
+          "region": "ap-northeast-1",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-file-publishing-role-649241307730-ap-northeast-1"
+        }
+      }
+    }
+  },
+  "dockerImages": {}
+}

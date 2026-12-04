@@ -1,4 +1,4 @@
-import { Duration, Stack, type StackProps } from "aws-cdk-lib";
+import { CfnOutput, Duration, Stack, type StackProps } from "aws-cdk-lib";
 import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as iam from "aws-cdk-lib/aws-iam";
@@ -8,11 +8,13 @@ import * as logs from "aws-cdk-lib/aws-logs";
 import type { Construct } from "constructs";
 import { fileURLToPath } from "node:url";
 import type { DataStack } from "./data-stack.js";
-import { TenantScopedRole } from "./tenant-scoped-role.js";
+import { TenantScopedRole, tenantScopedRoleName } from "./tenant-scoped-role.js";
 
 export interface ApiStackProps extends StackProps {
   readonly stage: string;
   readonly data: DataStack;
+  /** 否定テスト用ロールのARN。省略時は context の isolationTestRoleArn を使う */
+  readonly isolationTestRoleArn?: string;
 }
 
 const SILO_TABLE_PREFIX = "ReservoTenantData-";
@@ -37,7 +39,8 @@ export class ApiStack extends Stack {
     const { data } = props;
 
     // 否定テスト用のロール（`cdk deploy -c isolationTestRoleArn=...`）。本番では受け付けない
-    const isolationTestRoleArn = this.node.tryGetContext("isolationTestRoleArn") as string | undefined;
+    const isolationTestRoleArn =
+      props.isolationTestRoleArn ?? (this.node.tryGetContext("isolationTestRoleArn") as string | undefined);
     if (isolationTestRoleArn && props.stage === "prod") {
       throw new Error("本番環境では isolationTestRoleArn を指定できません");
     }
@@ -57,7 +60,8 @@ export class ApiStack extends Stack {
     });
 
     this.userPoolClient = this.userPool.addClient("WebClient", {
-      authFlows: { userSrp: true },
+      // 管理者APIでのパスワード認証は、否定テストのトークン取得のために検証環境でだけ許可する
+      authFlows: { userSrp: true, adminUserPassword: props.stage !== "prod" },
       // custom:tenant_id と custom:role はユーザー自身に書き換えさせない。ここから外すことが分離の前提
       writeAttributes: new cognito.ClientAttributes().withStandardAttributes({ email: true, fullname: true }),
       readAttributes: new cognito.ClientAttributes()
@@ -84,6 +88,7 @@ export class ApiStack extends Stack {
     });
 
     this.tenantScopedRole = new TenantScopedRole(this, "TenantScopedRole", {
+      roleName: tenantScopedRoleName(props.stage),
       assumedBy: this.businessRole,
       poolTable: data.poolTable,
       usageLedger: data.usageLedger,
@@ -176,13 +181,15 @@ export class ApiStack extends Stack {
     });
 
     // プランごとの使用量プラン。テナントのAPIキーはオンボーディングで作って紐付ける
+    const usagePlanIds: Record<string, string> = {};
     for (const [plan, limits] of Object.entries(PLAN_LIMITS)) {
-      this.api.addUsagePlan(`UsagePlan-${plan}`, {
+      const usagePlan = this.api.addUsagePlan(`UsagePlan-${plan}`, {
         name: `reservo-${plan}`,
         throttle: { rateLimit: limits.rateLimit, burstLimit: limits.burstLimit },
         quota: { limit: limits.quota, period: apigateway.Period.MONTH },
         apiStages: [{ api: this.api, stage: this.api.deploymentStage }],
       });
+      usagePlanIds[plan] = usagePlan.usagePlanId;
     }
 
     // API Gateway が返すエラーも problem+json に揃える
@@ -204,5 +211,13 @@ export class ApiStack extends Stack {
     problemResponse(apigateway.ResponseType.ACCESS_DENIED, "403", "forbidden", "この操作を行う権限がありません");
     problemResponse(apigateway.ResponseType.THROTTLED, "429", "rate-limited", "リクエストが多すぎます");
     problemResponse(apigateway.ResponseType.QUOTA_EXCEEDED, "429", "rate-limited", "今月の利用上限に達しました");
+
+    // スクリプト（テスト用テナントの作成など）が参照する値
+    const output = (id: string, value: string) => new CfnOutput(this, id, { value });
+    output("ApiUrl", this.api.url);
+    output("UserPoolId", this.userPool.userPoolId);
+    output("UserPoolClientId", this.userPoolClient.userPoolClientId);
+    output("TenantScopedRoleArn", this.tenantScopedRole.role.roleArn);
+    output("StandardUsagePlanId", usagePlanIds.standard ?? "");
   }
 }

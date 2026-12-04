@@ -18,6 +18,8 @@ export const TENANT_ROW_ACTIONS = [
 ];
 
 export interface TenantScopedRoleProps {
+  /** 固定のロール名。否定テスト用ロールなど、別スタックからARNを組み立てて参照するため */
+  readonly roleName: string;
   /** このロールを引き受けてよい業務Lambdaの実行ロール */
   readonly assumedBy: iam.IRole;
   readonly poolTable: dynamodb.ITable;
@@ -37,6 +39,8 @@ export interface TenantScopedRoleProps {
  * セッションタグ tenant_id に一致する行だけを触れるロール（基本設計書 第3章、ABAC）。
  * 全テナントで1つのロールを共有し、違いはタグの値だけ。
  */
+export const tenantScopedRoleName = (stage: string) => `reservo-${stage}-tenant-scoped`;
+
 export class TenantScopedRole extends Construct {
   readonly role: iam.Role;
 
@@ -54,6 +58,7 @@ export class TenantScopedRole extends Construct {
     };
 
     this.role = new iam.Role(this, "Role", {
+      roleName: props.roleName,
       description: "Reservo: access only the rows of the tenant in the tenant_id session tag (ABAC).",
       maxSessionDuration: Duration.hours(1),
       // tenant_id タグ（空でない）を必ず付けさせ、それ以外のタグは付けさせない

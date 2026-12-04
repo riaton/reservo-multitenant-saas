@@ -42,6 +42,7 @@ function businessRoleStatements(): Statement[] {
 beforeAll(() => {
   // Lambdaのバンドルは省略する（IAMとリソースの定義だけを検証する）
   const app = new App({ context: { "aws:cdk:bundling-stacks": [] } });
+  // アカウントIDは書かない（テンプレートの検証には不要。秘密情報スキャナーにも掛からない）
   const env = { region: "ap-northeast-1" };
   const dataStack = new DataStack(app, "Data", { env, stage: "test" });
   apiStack = new ApiStack(app, "Api", { env, stage: "test", data: dataStack });
