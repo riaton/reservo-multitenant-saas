@@ -1,0 +1,77 @@
+name: Deploy
+
+# main へのマージで検証環境（dev）にデプロイし、越境アクセスの否定テストを実行する。
+# リポジトリの Variables に AWS_DEPLOY_ROLE_ARN が無ければ何もしない（AWSの準備前でも失敗しない）。
+# 準備の手順は docs/development.md の「デプロイ」を参照。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # GitHub の OIDC トークンで AWS のロールを引き受ける（長期のアクセスキーは使わない）
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-northeast-1
+
+      - name: CDK deploy
+        working-directory: infra
+        run: >
+          pnpm exec cdk deploy Reservo-dev-Data Reservo-dev-Api
+          --require-approval never
+          -c stage=dev
+          -c isolationTestRoleArn=${{ vars.AWS_ISOLATION_TEST_ROLE_ARN }}
+
+  isolation-test:
+    needs: deploy
+    if: vars.AWS_ISOLATION_TEST_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ISOLATION_TEST_ROLE_ARN }}
+          aws-region: ap-northeast-1
+
+      - name: Seed test tenants
+        run: pnpm --silent seed:isolation
+
+      - name: Cross-tenant isolation tests
+        run: pnpm run test:isolation

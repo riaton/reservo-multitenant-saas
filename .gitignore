@@ -1,1 +1,8 @@
-node_modules
+node_modules/
+dist/
+cdk.out/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+.DS_Store

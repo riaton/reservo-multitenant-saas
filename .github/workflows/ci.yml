@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Type check
+        run: pnpm run typecheck
+
+      - name: Unit and IAM assertion tests
+        run: pnpm run test
+
+      - name: OpenAPI lint
+        run: pnpm run lint:openapi
+
+      - name: Generated API types are up to date
+        run: |
+          pnpm run generate:api-types
+          git diff --exit-code -- packages/api-types/src/generated.ts
+
+      - name: CDK synth
+        run: pnpm run synth
