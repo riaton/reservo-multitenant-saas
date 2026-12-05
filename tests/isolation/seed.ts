@@ -3,6 +3,7 @@
  *
  * - 何度実行しても同じテナントを使う（slug で探し、無ければ作る）
  * - テナントAの店舗管理者のパスワードは毎回作り直し、新しいIDトークンを取る
+ * - 新しく作ったAPIキーが有効になるまで（APIが200を返すまで）待ってから終わる
  * - GitHub Actions では $GITHUB_ENV に書き、トークンはログに出ないようマスクする
  * - 手元では `eval "$(pnpm --silent seed:isolation)"` で環境変数に読み込める
  *
@@ -197,6 +198,27 @@ async function idTokenForManager(tenant: SeedTenant, userPoolId: string, clientI
   return AuthenticationResult.IdToken;
 }
 
+// --- APIが使えるようになるまで待つ ------------------------------------------------
+/**
+ * API Gateway では、作ったばかりのAPIキーと使用量プランの紐付けが効くまでに時間がかかり、
+ * その間のリクエストは 403 になる。テストが不安定にならないよう、200 が返るまで待つ
+ */
+async function waitUntilApiAccepts(apiUrl: string, idToken: string, timeoutMs = 120_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let lastStatus = 0;
+  for (let attempt = 1; Date.now() < deadline; attempt++) {
+    const response = await fetch(`${apiUrl}/v1/tenant`, { headers: { Authorization: `Bearer ${idToken}` } });
+    lastStatus = response.status;
+    if (response.ok) {
+      log(`APIが応答しました（${attempt}回目）`);
+      return;
+    }
+    log(`APIの準備を待っています（${attempt}回目、HTTP ${lastStatus}）`);
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+  }
+  throw new Error(`APIが ${timeoutMs / 1000} 秒以内に使えるようになりませんでした（最後の応答：HTTP ${lastStatus}）`);
+}
+
 // --- 出力 ---------------------------------------------------------------------
 function emit(vars: Record<string, string>, secrets: string[]) {
   const githubEnv = process.env.GITHUB_ENV;
@@ -217,10 +239,12 @@ async function main() {
   const tenantB = await ensureTenant("isolation-b", "否定テスト用テナントB", usagePlanId);
   const reservationB = await ensureReservation(tenantB);
   const tokenA = await idTokenForManager(tenantA, required(outputs, "UserPoolId"), required(outputs, "UserPoolClientId"));
+  const apiUrl = required(outputs, "ApiUrl").replace(/\/$/, "");
+  await waitUntilApiAccepts(apiUrl, tokenA);
 
   emit(
     {
-      ISOLATION_API_URL: required(outputs, "ApiUrl").replace(/\/$/, ""),
+      ISOLATION_API_URL: apiUrl,
       TENANT_SCOPED_ROLE_ARN: required(outputs, "TenantScopedRoleArn"),
       TENANT_A_ID: tenantA.tenantId,
       TENANT_B_ID: tenantB.tenantId,
