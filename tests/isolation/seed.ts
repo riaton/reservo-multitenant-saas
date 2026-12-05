@@ -82,9 +82,8 @@ async function ensureTenant(slug: string, name: string, usagePlanId: string): Pr
     log(`テナント ${slug} は作成済み（${tenantId}）`);
   } else {
     tenantId = ulid();
-    const apiKey = await apigw.send(
-      new CreateApiKeyCommand({ name: `reservo-${stage}-${slug}`, enabled: true, tags: { purpose: "isolation-test" } }),
-    );
+    // タグは付けない（タグ付けには apigateway:PUT が別に必要になるため）。用途はテナント台帳の purpose で分かる
+    const apiKey = await apigw.send(new CreateApiKeyCommand({ name: `reservo-${stage}-${slug}`, enabled: true }));
     if (!apiKey.id || !apiKey.value) throw new Error("APIキーを作成できませんでした");
     await apigw.send(new CreateUsagePlanKeyCommand({ usagePlanId, keyId: apiKey.id, keyType: "API_KEY" }));
 

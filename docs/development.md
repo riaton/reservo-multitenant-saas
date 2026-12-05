@@ -60,7 +60,14 @@ pnpm exec cdk bootstrap aws://<アカウントID>/ap-northeast-1
 pnpm exec cdk deploy --all -c stage=dev -c githubRepository=<owner>/<repo>
 ```
 
-アカウントに GitHub の OIDC プロバイダーが既にある場合は、`-c githubOidcProviderArn=<ARN>` も付けます。
+アカウントに GitHub の OIDC プロバイダーが既にある場合は（`OIDCProvider ... already exists` で失敗する）、既存のものを使うよう `-c githubOidcProviderArn=arn:aws:iam::<アカウントID>:oidc-provider/token.actions.githubusercontent.com` も付けます。そのプロバイダーの `ClientIDList` に `sts.amazonaws.com` が含まれている必要があります。
+
+GitHub Actions が `Not authorized to perform sts:AssumeRoleWithWebIdentity` で失敗する場合は、GitHub が OIDC トークンの `sub` にアカウントとリポジトリの数値IDを含めて送っている可能性があります（`repo:owner@123/repo@456:environment:dev`）。その場合は数値IDも指定して、GitHub用のスタックをデプロイし直します。数値IDは `gh api repos/<owner>/<repo> --jq '.owner.id, .id'` で確認できます。
+
+```bash
+pnpm exec cdk deploy Reservo-dev-GithubOidc -c stage=dev -c githubRepository=<owner>/<repo> \
+  -c githubOwnerId=<ownerのID> -c githubRepositoryId=<リポジトリのID>
+```
 
 続けて GitHub 側を設定します。
 
