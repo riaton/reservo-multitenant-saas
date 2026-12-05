@@ -7,11 +7,25 @@ export interface GithubOidcStackProps extends StackProps {
   readonly stage: string;
   /** `owner/repo` の形式 */
   readonly githubRepository: string;
+  /**
+   * GitHubのアカウント（owner）とリポジトリの数値ID。
+   * GitHubが sub に数値IDを含める形式（`repo:owner@123/repo@456:...`）で送ってくる場合に指定する。
+   * IDは名前と違って変わらないため、リポジトリを削除して同じ名前で作り直されても引き受けられない
+   */
+  readonly githubOwnerId?: string;
+  readonly githubRepositoryId?: string;
   /** アカウントに GitHub の OIDC プロバイダーが既にある場合はそのARN。無ければこのスタックで作る */
   readonly existingProviderArn?: string;
 }
 
 export const isolationTestRoleName = (stage: string) => `reservo-${stage}-github-isolation-test`;
+
+/** GitHub の OIDC トークンの sub。数値IDがあれば、IDを含む形式にする */
+export function githubSubject(repository: string, stage: string, ids?: { ownerId: string; repositoryId: string }) {
+  if (!ids) return `repo:${repository}:environment:${stage}`;
+  const [owner, repo] = repository.split("/");
+  return `repo:${owner}@${ids.ownerId}/${repo}@${ids.repositoryId}:environment:${stage}`;
+}
 
 const GITHUB_OIDC_URL = "https://token.actions.githubusercontent.com";
 const GITHUB_OIDC_HOST = "token.actions.githubusercontent.com";
@@ -35,6 +49,19 @@ export class GithubOidcStack extends Stack {
     if (!/^[\w.-]+\/[\w.-]+$/.test(props.githubRepository)) {
       throw new Error(`githubRepository は owner/repo の形式で指定してください: ${props.githubRepository}`);
     }
+    const { githubOwnerId: ownerId, githubRepositoryId: repositoryId } = props;
+    if ((ownerId === undefined) !== (repositoryId === undefined)) {
+      throw new Error("githubOwnerId と githubRepositoryId は両方指定してください");
+    }
+    if ([ownerId, repositoryId].some((id) => id !== undefined && !/^\d+$/.test(id))) {
+      throw new Error("githubOwnerId と githubRepositoryId は数字で指定してください");
+    }
+    const subject = githubSubject(
+      props.githubRepository,
+      props.stage,
+      ownerId && repositoryId ? { ownerId, repositoryId } : undefined,
+    );
+
     if (props.stage === "prod") {
       // 否定テスト用ロールは本番に作らない。本番のデプロイ用ロールは別途、承認フロー付きで用意する
       throw new Error("GithubOidcStack は検証環境専用です");
@@ -51,7 +78,7 @@ export class GithubOidcStack extends Stack {
       new iam.WebIdentityPrincipal(providerArn, {
         StringEquals: {
           [`${GITHUB_OIDC_HOST}:aud`]: "sts.amazonaws.com",
-          [`${GITHUB_OIDC_HOST}:sub`]: `repo:${props.githubRepository}:environment:${props.stage}`,
+          [`${GITHUB_OIDC_HOST}:sub`]: subject,
         },
       });
 

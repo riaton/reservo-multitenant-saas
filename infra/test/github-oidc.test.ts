@@ -53,6 +53,34 @@ describe("GithubOidcStack", () => {
     expect(Object.keys(roles)).toHaveLength(2);
   });
 
+  it("数値IDを指定すると、IDを含む sub だけを許可する", () => {
+    const template = synth({ githubOwnerId: "161033689", githubRepositoryId: "1475602176" });
+    const roles = template.findResources("AWS::IAM::Role", {
+      Properties: {
+        AssumeRolePolicyDocument: {
+          Statement: [
+            Match.objectLike({
+              Condition: {
+                StringEquals: Match.objectLike({
+                  "token.actions.githubusercontent.com:sub":
+                    "repo:example-owner@161033689/reservo-multitenant-saas@1475602176:environment:dev",
+                }),
+              },
+            }),
+          ],
+        },
+      },
+    });
+    expect(Object.keys(roles)).toHaveLength(2);
+  });
+
+  it.each([
+    ["片方だけ", { githubOwnerId: "161033689" }, "両方指定"],
+    ["数字でない", { githubOwnerId: "abc", githubRepositoryId: "1475602176" }, "数字で指定"],
+  ])("数値IDが%s場合は失敗する", (_, props, message) => {
+    expect(() => synth(props)).toThrow(message);
+  });
+
   it("デプロイ用ロールにできるのは、CDKのブートストラップのロールの引き受けだけ", () => {
     const statements = inlineStatements(synth(), "github-deploy");
     expect(statements.flatMap(actionsOf)).toEqual(["sts:AssumeRole"]);

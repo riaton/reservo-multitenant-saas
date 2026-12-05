@@ -13,12 +13,17 @@ const env = {
 // GitHub Actions 用のロール。`-c githubRepository=owner/repo` を指定したときだけ作る（検証環境専用）
 const githubRepository = app.node.tryGetContext("githubRepository") as string | undefined;
 const existingProviderArn = app.node.tryGetContext("githubOidcProviderArn") as string | undefined;
+// GitHubが sub に数値IDを含めて送ってくる場合（repo:owner@123/repo@456:...）に指定する
+const githubOwnerId = app.node.tryGetContext("githubOwnerId") as string | number | undefined;
+const githubRepositoryId = app.node.tryGetContext("githubRepositoryId") as string | number | undefined;
 const github = githubRepository
   ? new GithubOidcStack(app, `Reservo-${stage}-GithubOidc`, {
       env,
       stage,
       githubRepository,
       ...(existingProviderArn ? { existingProviderArn } : {}),
+      ...(githubOwnerId !== undefined ? { githubOwnerId: String(githubOwnerId) } : {}),
+      ...(githubRepositoryId !== undefined ? { githubRepositoryId: String(githubRepositoryId) } : {}),
     })
   : undefined;
 
