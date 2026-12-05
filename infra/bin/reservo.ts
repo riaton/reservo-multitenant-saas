@@ -32,7 +32,7 @@ const api = new ApiStack(app, `Reservo-${stage}-Api`, {
     ? { isolationTestRoleArn: `arn:${Aws.PARTITION}:iam::${Aws.ACCOUNT_ID}:role/${isolationTestRoleName(stage)}` }
     : {}),
 });
-if (github) api.addDependency(github);
+if (github) api.addStackDependency(github);
 
 Tags.of(app).add("project", "reservo");
 Tags.of(app).add("stage", stage);

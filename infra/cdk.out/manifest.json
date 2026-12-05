@@ -1,6 +1,45 @@
 {
   "version": "55.0.0",
   "artifacts": {
+    "Reservo-dev-GithubOidc.assets": {
+      "type": "cdk:asset-manifest",
+      "properties": {
+        "file": "Reservo-dev-GithubOidc.assets.json",
+        "requiresBootstrapStackVersion": 6,
+        "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version"
+      }
+    },
+    "Reservo-dev-GithubOidc": {
+      "type": "aws:cloudformation:stack",
+      "environment": "aws://649241307730/ap-northeast-1",
+      "properties": {
+        "templateFile": "Reservo-dev-GithubOidc.template.json",
+        "terminationProtection": false,
+        "tags": {
+          "project": "reservo",
+          "stage": "dev"
+        },
+        "validateOnSynth": false,
+        "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-deploy-role-649241307730-ap-northeast-1",
+        "cloudFormationExecutionRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-cfn-exec-role-649241307730-ap-northeast-1",
+        "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-649241307730-ap-northeast-1/4e0b6d66c3aeaaaf65cc074bd797166db600b00f1c8e785faf7b0570ad1bdd48.json",
+        "requiresBootstrapStackVersion": 6,
+        "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version",
+        "additionalDependencies": [
+          "Reservo-dev-GithubOidc.assets"
+        ],
+        "lookupRole": {
+          "arn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-lookup-role-649241307730-ap-northeast-1",
+          "requiresBootstrapStackVersion": 8,
+          "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version"
+        }
+      },
+      "dependencies": [
+        "Reservo-dev-GithubOidc.assets"
+      ],
+      "additionalMetadataFile": "Reservo-dev-GithubOidc.metadata.json",
+      "displayName": "Reservo-dev-GithubOidc"
+    },
     "Reservo-dev-Data.assets": {
       "type": "cdk:asset-manifest",
       "properties": {
@@ -61,7 +100,7 @@
         "validateOnSynth": false,
         "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-deploy-role-649241307730-ap-northeast-1",
         "cloudFormationExecutionRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-cfn-exec-role-649241307730-ap-northeast-1",
-        "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-649241307730-ap-northeast-1/7ca23761fee77b90c1d4bca871c7a13d4383e702bdb1d11c8f94db3b29b18424.json",
+        "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-649241307730-ap-northeast-1/53abaa5345e1b730060363c120566c2adb459d706ba173c326c3dfb7e355520e.json",
         "requiresBootstrapStackVersion": 6,
         "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version",
         "additionalDependencies": [
@@ -74,6 +113,7 @@
         }
       },
       "dependencies": [
+        "Reservo-dev-GithubOidc",
         "Reservo-dev-Data",
         "Reservo-dev-Api.assets"
       ],

@@ -222,6 +222,42 @@
          ]
         }
        }
+      },
+      {
+       "Action": [
+        "sts:AssumeRole",
+        "sts:TagSession"
+       ],
+       "Condition": {
+        "StringLike": {
+         "aws:RequestTag/tenant_id": "?*"
+        },
+        "ForAllValues:StringEquals": {
+         "aws:TagKeys": [
+          "tenant_id"
+         ]
+        }
+       },
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::Join": [
+          "",
+          [
+           "arn:",
+           {
+            "Ref": "AWS::Partition"
+           },
+           ":iam::",
+           {
+            "Ref": "AWS::AccountId"
+           },
+           ":role/reservo-dev-github-isolation-test"
+          ]
+         ]
+        }
+       },
+       "Sid": "IsolationTest"
       }
      ],
      "Version": "2012-10-17"
