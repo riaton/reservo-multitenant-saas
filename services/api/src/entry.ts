@@ -1,5 +1,6 @@
 import { ScopedCredentialsProvider, withTenantContext } from "@reservo/tenant-context";
-import { getTenant } from "./handlers/get-tenant.js";
+import { createRouter } from "./router.js";
+import { tenantApiRoutes } from "./routes.js";
 
 function env(name: string): string {
   const value = process.env[name];
@@ -17,4 +18,5 @@ const options = {
   },
 };
 
-export const getTenantHandler = withTenantContext(getTenant, options);
+/** テナントAPI（/v1）のすべての経路を受け持つLambda */
+export const tenantApiHandler = withTenantContext(createRouter(tenantApiRoutes), options);

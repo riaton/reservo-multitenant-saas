@@ -33,8 +33,8 @@
     {
       "type": "aws:cdk:creationStack",
       "data": [
-        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:216:51)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:217:5)",
+        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:249:51)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:250:5)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -48,8 +48,8 @@
     {
       "type": "aws:cdk:creationStack",
       "data": [
-        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:216:51)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:218:5)",
+        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:249:51)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:251:5)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -63,8 +63,8 @@
     {
       "type": "aws:cdk:creationStack",
       "data": [
-        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:216:51)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:219:5)",
+        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:249:51)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:252:5)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -78,8 +78,8 @@
     {
       "type": "aws:cdk:creationStack",
       "data": [
-        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:216:51)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:220:5)",
+        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:249:51)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:253:5)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -93,8 +93,8 @@
     {
       "type": "aws:cdk:creationStack",
       "data": [
-        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:216:51)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:221:5)",
+        "output (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:249:51)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:254:5)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -135,7 +135,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new UserPool2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:49:21)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:70:21)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -150,37 +150,37 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new Role2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:84:25)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:105:25)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
     }
   ],
-  "/Reservo-dev-Api/GetTenantLogs/Resource": [
+  "/Reservo-dev-Api/TenantApiLogs/Resource": [
     {
       "type": "aws:cdk:logicalId",
-      "data": "GetTenantLogsC22E2E49"
+      "data": "TenantApiLogs439AFD1D"
     },
     {
       "type": "aws:cdk:creationStack",
       "data": [
         "...new LogGroup2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:121:17)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:143:17)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
     }
   ],
-  "/Reservo-dev-Api/GetTenantFunction/Resource": [
+  "/Reservo-dev-Api/TenantApiFunction/Resource": [
     {
       "type": "aws:cdk:logicalId",
-      "data": "GetTenantFunction7FA934B2"
+      "data": "TenantApiFunctionA859C5D0"
     },
     {
       "type": "aws:cdk:creationStack",
       "data": [
         "...new NodejsFunction in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:115:25)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:137:25)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -195,7 +195,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new LogGroup2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:134:17)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:156:17)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -210,7 +210,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new NodejsFunction in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:125:26)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:147:26)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -225,7 +225,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RequestAuthorizer2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:151:30)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:181:30)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -240,7 +240,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RequestAuthorizer2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:158:30)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:188:30)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -255,7 +255,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RestApi2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:139:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:169:16)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -270,7 +270,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RestApi2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:139:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:169:16)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -285,7 +285,22 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RestApi2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:139:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:169:16)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/ApiPermission.ApiScoped.ReservodevApiTenantApiFunction361BF4A6.ReservodevApi5AC2BD1D": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ApiApiPermissionApiScopedReservodevApiTenantApiFunction361BF4A6ReservodevApi5AC2BD1D1D3431EA"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -300,7 +315,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RequestAuthorizer2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:151:30)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:181:30)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -315,7 +330,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RequestAuthorizer2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:158:30)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:188:30)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -343,7 +358,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addClient in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:62:41)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:83:41)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -358,7 +373,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.<anonymous> in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:100:23)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:121:23)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -374,7 +389,7 @@
       "data": [
         "...new Role2 in .pnpm...",
         "new TenantScopedRole (/Users/riatoneo/Desktop/reservo/infra/lib/tenant-scoped-role.ts:60:17)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:90:29)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:111:29)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -389,7 +404,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new NodejsFunction in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:125:26)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:147:26)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -404,7 +419,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RestApi2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:139:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:169:16)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -413,13 +428,13 @@
   "/Reservo-dev-Api/Api/Deployment/Resource": [
     {
       "type": "aws:cdk:logicalId",
-      "data": "ApiDeploymentB17BE62D9459221748125e3652bfe66b4c51e3d7"
+      "data": "ApiDeploymentB17BE62Ddc365c9008e65185662b75bcef02207f"
     },
     {
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RestApi2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:139:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:169:16)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -434,7 +449,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...new RestApi2 in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:139:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:169:16)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -449,7 +464,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addUsagePlan in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:186:34)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:219:34)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -464,7 +479,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addUsagePlan in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:186:34)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:219:34)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -479,7 +494,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addUsagePlan in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:186:34)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:219:34)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -494,8 +509,8 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addGatewayResponse in .pnpm...",
-        "problemResponse (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:16)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:210:5)",
+        "problemResponse (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:230:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:243:5)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -510,8 +525,8 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addGatewayResponse in .pnpm...",
-        "problemResponse (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:16)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:211:5)",
+        "problemResponse (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:230:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:244:5)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -526,8 +541,8 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addGatewayResponse in .pnpm...",
-        "problemResponse (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:16)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:212:5)",
+        "problemResponse (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:230:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:245:5)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -542,8 +557,8 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addGatewayResponse in .pnpm...",
-        "problemResponse (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:16)",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:213:5)",
+        "problemResponse (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:230:16)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:246:5)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -557,8 +572,10 @@
     {
       "type": "aws:cdk:creationStack",
       "data": [
-        "....pnpm...",
-        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+        "...NodejsFunction.addToRolePolicy in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:159:18)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
       ]
     }
   ],
@@ -570,8 +587,8 @@
     {
       "type": "aws:cdk:creationStack",
       "data": [
-        "...RootResource.addResource in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:164:30)",
+        "...RootResource.resourceForPath in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:21)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -586,7 +603,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...RootResource.addResource in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:172:19)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:205:19)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -600,8 +617,53 @@
     {
       "type": "aws:cdk:creationStack",
       "data": [
-        "...PropertyInjectable.addResource in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:165:8)",
+        "...RootResource.resourceForPath in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:21)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/menus/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1menus85334F2D"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...RootResource.resourceForPath in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:21)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/slots/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1slotsAAD6A321"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...RootResource.resourceForPath in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:21)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/reservations/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1reservationsB367BB57"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...RootResource.resourceForPath in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:21)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -616,37 +678,7 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addResource in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:172:41)",
-        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
-        "...node internals..."
-      ]
-    }
-  ],
-  "/Reservo-dev-Api/Api/Default/v1/tenant/GET/ApiPermission.ReservodevApi5AC2BD1D.GET..v1.tenant": [
-    {
-      "type": "aws:cdk:logicalId",
-      "data": "Apiv1tenantGETApiPermissionReservodevApi5AC2BD1DGETv1tenant4F819771"
-    },
-    {
-      "type": "aws:cdk:creationStack",
-      "data": [
-        "...PropertyInjectable.addMethod in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:165:30)",
-        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
-        "...node internals..."
-      ]
-    }
-  ],
-  "/Reservo-dev-Api/Api/Default/v1/tenant/GET/ApiPermission.Test.ReservodevApi5AC2BD1D.GET..v1.tenant": [
-    {
-      "type": "aws:cdk:logicalId",
-      "data": "Apiv1tenantGETApiPermissionTestReservodevApi5AC2BD1DGETv1tenant0A25AF44"
-    },
-    {
-      "type": "aws:cdk:creationStack",
-      "data": [
-        "...PropertyInjectable.addMethod in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:165:30)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:205:41)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -661,7 +693,142 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addMethod in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:165:30)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/tenant/PATCH/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1tenantPATCH36D800FF"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/menus/GET/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1menusGET5E73BD73"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/menus/POST/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1menusPOST70D64842"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/menus/{menuId}/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1menusmenuIdADC6EB55"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...RootResource.resourceForPath in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:21)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/slots/GET/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1slotsGET5038B9A6"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/slots/POST/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1slotsPOST5EFBE8EA"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/slots/{slotId}/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1slotsslotId9AB7201C"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...RootResource.resourceForPath in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:21)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/reservations/GET/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1reservationsGET6C7FCE4F"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1reservationsreservationId47B695DA"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...RootResource.resourceForPath in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:21)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]
@@ -676,7 +843,126 @@
       "type": "aws:cdk:creationStack",
       "data": [
         "...PropertyInjectable.addMethod in .pnpm...",
-        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:172:63)",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:205:63)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/menus/{menuId}/GET/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1menusmenuIdGET53E78C39"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/menus/{menuId}/PATCH/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1menusmenuIdPATCH05CD43BB"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/slots/{slotId}/GET/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1slotsslotIdGETEC7FFBD1"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/slots/{slotId}/PATCH/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1slotsslotIdPATCH5FEB58FC"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/GET/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1reservationsreservationIdGETFFDD505C"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/PATCH/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1reservationsreservationIdPATCHCF4EE210"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/cancel/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1reservationsreservationIdcancelEF6FD4A0"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...RootResource.resourceForPath in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:21)",
+        "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)"
+      ]
+    }
+  ],
+  "/Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/cancel/POST/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Apiv1reservationsreservationIdcancelPOST0D54232D"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addMethod in .pnpm...",
+        "new ApiStack (/Users/riatoneo/Desktop/reservo/infra/lib/api-stack.ts:197:49)",
         "<anonymous> (/Users/riatoneo/Desktop/reservo/infra/bin/reservo.ts:31:13)",
         "...node internals..."
       ]

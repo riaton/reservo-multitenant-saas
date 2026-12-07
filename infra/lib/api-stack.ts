@@ -18,6 +18,27 @@ export interface ApiStackProps extends StackProps {
 }
 
 const SILO_TABLE_PREFIX = "ReservoTenantData-";
+
+/**
+ * API Gateway に登録するテナントAPIの経路。実装（services/api/src/routes.ts）と仕様（api/openapi.yaml）の
+ * 両方と一致していることを infra/test/routes.test.ts で確かめている。
+ */
+export const TENANT_API_ROUTES = [
+  { method: "GET", path: "/v1/tenant", operationId: "getTenant" },
+  { method: "PATCH", path: "/v1/tenant", operationId: "updateTenant" },
+  { method: "GET", path: "/v1/menus", operationId: "listMenus" },
+  { method: "POST", path: "/v1/menus", operationId: "createMenu" },
+  { method: "GET", path: "/v1/menus/{menuId}", operationId: "getMenu" },
+  { method: "PATCH", path: "/v1/menus/{menuId}", operationId: "updateMenu" },
+  { method: "GET", path: "/v1/slots", operationId: "listSlots" },
+  { method: "POST", path: "/v1/slots", operationId: "createSlot" },
+  { method: "GET", path: "/v1/slots/{slotId}", operationId: "getSlot" },
+  { method: "PATCH", path: "/v1/slots/{slotId}", operationId: "updateSlot" },
+  { method: "GET", path: "/v1/reservations", operationId: "listReservations" },
+  { method: "GET", path: "/v1/reservations/{reservationId}", operationId: "getReservation" },
+  { method: "PATCH", path: "/v1/reservations/{reservationId}", operationId: "updateReservation" },
+  { method: "POST", path: "/v1/reservations/{reservationId}/cancel", operationId: "cancelReservation" },
+] as const;
 const fromRoot = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 
 const PLAN_LIMITS = {
@@ -112,13 +133,14 @@ export class ApiStack extends Stack {
       LEDGER_TABLE: data.usageLedger.tableName,
     };
 
-    const getTenantFn = new NodejsFunction(this, "GetTenantFunction", {
+    // テナントAPI（/v1）のすべての経路を1つのLambdaで受け持つ。経路とロールの判定は services/api/src/routes.ts
+    const tenantApiFn = new NodejsFunction(this, "TenantApiFunction", {
       ...nodeDefaults,
       entry: fromRoot("services/api/src/entry.ts"),
-      handler: "getTenantHandler",
+      handler: "tenantApiHandler",
       role: this.businessRole,
       environment: businessEnv,
-      logGroup: new logs.LogGroup(this, "GetTenantLogs", { retention: logs.RetentionDays.ONE_MONTH }),
+      logGroup: new logs.LogGroup(this, "TenantApiLogs", { retention: logs.RetentionDays.ONE_MONTH }),
     });
 
     // オーソライザーはテナント台帳だけを読む
@@ -133,7 +155,15 @@ export class ApiStack extends Stack {
       },
       logGroup: new logs.LogGroup(this, "AuthorizerLogs", { retention: logs.RetentionDays.ONE_MONTH }),
     });
-    data.tenantRegistry.grantReadData(authorizerFn);
+    // 使うのは、IDでの取得と、slugの索引の検索だけ（grantReadData は Scan まで付けるので使わない）
+    authorizerFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        sid: "ReadTenantRegistry",
+        actions: ["dynamodb:GetItem", "dynamodb:Query"],
+        resources: [data.tenantRegistry.tableArn, `${data.tenantRegistry.tableArn}/index/BySlug`],
+      }),
+    );
+    data.platformKey.grantDecrypt(authorizerFn);
 
     // --- API Gateway（ADR-004）--------------------------------------------
     this.api = new apigateway.RestApi(this, "Api", {
@@ -161,12 +191,15 @@ export class ApiStack extends Stack {
       resultsCacheTtl: Duration.seconds(0),
     });
 
-    const v1 = this.api.root.addResource("v1");
-    v1.addResource("tenant").addMethod("GET", new apigateway.LambdaIntegration(getTenantFn), {
-      authorizer: tenantAuthorizer,
-      apiKeyRequired: true,
-      operationName: "getTenant",
-    });
+    // 呼び出しの許可はAPI全体で1つにまとめる（経路ごとに作るとLambdaのリソースポリシーが大きくなる）
+    const tenantApiIntegration = new apigateway.LambdaIntegration(tenantApiFn, { scopePermissionToMethod: false });
+    for (const route of TENANT_API_ROUTES) {
+      this.api.root.resourceForPath(route.path).addMethod(route.method, tenantApiIntegration, {
+        authorizer: tenantAuthorizer,
+        apiKeyRequired: true,
+        operationName: route.operationId,
+      });
+    }
 
     // 公開APIの骨組み。ハンドラーはフェーズ1の実装で追加する
     this.api.root.addResource("public").addResource("{slug}").addMethod("GET", new apigateway.MockIntegration({

@@ -222,42 +222,6 @@
          ]
         }
        }
-      },
-      {
-       "Action": [
-        "sts:AssumeRole",
-        "sts:TagSession"
-       ],
-       "Condition": {
-        "StringLike": {
-         "aws:RequestTag/tenant_id": "?*"
-        },
-        "ForAllValues:StringEquals": {
-         "aws:TagKeys": [
-          "tenant_id"
-         ]
-        }
-       },
-       "Effect": "Allow",
-       "Principal": {
-        "AWS": {
-         "Fn::Join": [
-          "",
-          [
-           "arn:",
-           {
-            "Ref": "AWS::Partition"
-           },
-           ":iam::",
-           {
-            "Ref": "AWS::AccountId"
-           },
-           ":role/reservo-dev-github-isolation-test"
-          ]
-         ]
-        }
-       },
-       "Sid": "IsolationTest"
       }
      ],
      "Version": "2012-10-17"
@@ -442,7 +406,7 @@
     "aws:cdk:path": "Reservo-dev-Api/TenantScopedRole/Role/Resource"
    }
   },
-  "GetTenantLogsC22E2E49": {
+  "TenantApiLogs439AFD1D": {
    "Type": "AWS::Logs::LogGroup",
    "Properties": {
     "RetentionInDays": 30,
@@ -460,10 +424,10 @@
    "UpdateReplacePolicy": "Retain",
    "DeletionPolicy": "Retain",
    "Metadata": {
-    "aws:cdk:path": "Reservo-dev-Api/GetTenantLogs/Resource"
+    "aws:cdk:path": "Reservo-dev-Api/TenantApiLogs/Resource"
    }
   },
-  "GetTenantFunction7FA934B2": {
+  "TenantApiFunctionA859C5D0": {
    "Type": "AWS::Lambda::Function",
    "Properties": {
     "Architectures": [
@@ -471,7 +435,7 @@
     ],
     "Code": {
      "S3Bucket": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
-     "S3Key": "0ab422bd6f6539a3f3592721674bcd6f6230efae0ff216d97468fd3af82b7590.zip"
+     "S3Key": "704e3dee39ef2e5faf9c2344476236853aa5e05d43a664409000de353a18dc70.zip"
     },
     "Environment": {
      "Variables": {
@@ -490,11 +454,11 @@
       }
      }
     },
-    "Handler": "index.getTenantHandler",
+    "Handler": "index.tenantApiHandler",
     "LoggingConfig": {
      "LogFormat": "JSON",
      "LogGroup": {
-      "Ref": "GetTenantLogsC22E2E49"
+      "Ref": "TenantApiLogs439AFD1D"
      }
     },
     "MemorySize": 512,
@@ -522,8 +486,8 @@
     "BusinessFunctionRole4777F8BD"
    ],
    "Metadata": {
-    "aws:cdk:path": "Reservo-dev-Api/GetTenantFunction/Resource",
-    "aws:asset:path": "asset.0ab422bd6f6539a3f3592721674bcd6f6230efae0ff216d97468fd3af82b7590",
+    "aws:cdk:path": "Reservo-dev-Api/TenantApiFunction/Resource",
+    "aws:asset:path": "asset.704e3dee39ef2e5faf9c2344476236853aa5e05d43a664409000de353a18dc70",
     "aws:asset:is-bundled": true,
     "aws:asset:property": "Code"
    }
@@ -600,24 +564,8 @@
      "Statement": [
       {
        "Action": [
-        "kms:Decrypt",
-        "kms:DescribeKey"
-       ],
-       "Effect": "Allow",
-       "Resource": {
-        "Fn::ImportValue": "Reservo-dev-Data:ExportsOutputFnGetAttPlatformKey9FD66B6FArn6B84F09A"
-       }
-      },
-      {
-       "Action": [
-        "dynamodb:BatchGetItem",
-        "dynamodb:ConditionCheckItem",
-        "dynamodb:DescribeTable",
         "dynamodb:GetItem",
-        "dynamodb:GetRecords",
-        "dynamodb:GetShardIterator",
-        "dynamodb:Query",
-        "dynamodb:Scan"
+        "dynamodb:Query"
        ],
        "Effect": "Allow",
        "Resource": [
@@ -631,11 +579,19 @@
            {
             "Fn::ImportValue": "Reservo-dev-Data:ExportsOutputFnGetAttTenantRegistryB24AF5F3Arn14EC6741"
            },
-           "/index/*"
+           "/index/BySlug"
           ]
          ]
         }
-       ]
+       ],
+       "Sid": "ReadTenantRegistry"
+      },
+      {
+       "Action": "kms:Decrypt",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::ImportValue": "Reservo-dev-Data:ExportsOutputFnGetAttPlatformKey9FD66B6FArn6B84F09A"
+       }
       }
      ],
      "Version": "2012-10-17"
@@ -872,7 +828,7 @@
     "aws:cdk:path": "Reservo-dev-Api/Api/Account"
    }
   },
-  "ApiDeploymentB17BE62D9459221748125e3652bfe66b4c51e3d7": {
+  "ApiDeploymentB17BE62Ddc365c9008e65185662b75bcef02207f": {
    "Type": "AWS::ApiGateway::Deployment",
    "Properties": {
     "Description": "Automatically created by the RestApi construct",
@@ -884,8 +840,28 @@
     "ApipublicslugGET6C1C380C",
     "ApipublicslugA24D1483",
     "ApipublicF5536EC5",
+    "Apiv1menusmenuIdGET53E78C39",
+    "Apiv1menusmenuIdPATCH05CD43BB",
+    "Apiv1menusmenuIdADC6EB55",
+    "Apiv1menusGET5E73BD73",
+    "Apiv1menusPOST70D64842",
+    "Apiv1menus85334F2D",
+    "Apiv1reservationsreservationIdcancelPOST0D54232D",
+    "Apiv1reservationsreservationIdcancelEF6FD4A0",
+    "Apiv1reservationsreservationIdGETFFDD505C",
+    "Apiv1reservationsreservationIdPATCHCF4EE210",
+    "Apiv1reservationsreservationId47B695DA",
+    "Apiv1reservationsGET6C7FCE4F",
+    "Apiv1reservationsB367BB57",
     "Apiv1D42035C8",
+    "Apiv1slotsslotIdGETEC7FFBD1",
+    "Apiv1slotsslotIdPATCH5FEB58FC",
+    "Apiv1slotsslotId9AB7201C",
+    "Apiv1slotsGET5038B9A6",
+    "Apiv1slotsPOST5EFBE8EA",
+    "Apiv1slotsAAD6A321",
     "Apiv1tenantGET1042F011",
+    "Apiv1tenantPATCH36D800FF",
     "Apiv1tenant45BDE9B2",
     "ApiGatewayACCESSDENIED5E151B18",
     "ApiGatewayQUOTAEXCEEDED6E7AA594",
@@ -901,7 +877,7 @@
    "Type": "AWS::ApiGateway::Stage",
    "Properties": {
     "DeploymentId": {
-     "Ref": "ApiDeploymentB17BE62D9459221748125e3652bfe66b4c51e3d7"
+     "Ref": "ApiDeploymentB17BE62Ddc365c9008e65185662b75bcef02207f"
     },
     "MethodSettings": [
      {
@@ -967,74 +943,6 @@
     "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/tenant/Resource"
    }
   },
-  "Apiv1tenantGETApiPermissionReservodevApi5AC2BD1DGETv1tenant4F819771": {
-   "Type": "AWS::Lambda::Permission",
-   "Properties": {
-    "Action": "lambda:InvokeFunction",
-    "FunctionName": {
-     "Fn::GetAtt": [
-      "GetTenantFunction7FA934B2",
-      "Arn"
-     ]
-    },
-    "Principal": "apigateway.amazonaws.com",
-    "SourceArn": {
-     "Fn::Join": [
-      "",
-      [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:ap-northeast-1:649241307730:",
-       {
-        "Ref": "ApiF70053CD"
-       },
-       "/",
-       {
-        "Ref": "ApiDeploymentStagedev51EE5D56"
-       },
-       "/GET/v1/tenant"
-      ]
-     ]
-    }
-   },
-   "Metadata": {
-    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/tenant/GET/ApiPermission.ReservodevApi5AC2BD1D.GET..v1.tenant"
-   }
-  },
-  "Apiv1tenantGETApiPermissionTestReservodevApi5AC2BD1DGETv1tenant0A25AF44": {
-   "Type": "AWS::Lambda::Permission",
-   "Properties": {
-    "Action": "lambda:InvokeFunction",
-    "FunctionName": {
-     "Fn::GetAtt": [
-      "GetTenantFunction7FA934B2",
-      "Arn"
-     ]
-    },
-    "Principal": "apigateway.amazonaws.com",
-    "SourceArn": {
-     "Fn::Join": [
-      "",
-      [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:ap-northeast-1:649241307730:",
-       {
-        "Ref": "ApiF70053CD"
-       },
-       "/test-invoke-stage/GET/v1/tenant"
-      ]
-     ]
-    }
-   },
-   "Metadata": {
-    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/tenant/GET/ApiPermission.Test.ReservodevApi5AC2BD1D.GET..v1.tenant"
-   }
-  },
   "Apiv1tenantGET1042F011": {
    "Type": "AWS::ApiGateway::Method",
    "Properties": {
@@ -1058,7 +966,7 @@
         ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
-          "GetTenantFunction7FA934B2",
+          "TenantApiFunctionA859C5D0",
           "Arn"
          ]
         },
@@ -1077,6 +985,683 @@
    },
    "Metadata": {
     "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/tenant/GET/Resource"
+   }
+  },
+  "Apiv1tenantPATCH36D800FF": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "PATCH",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "updateTenant",
+    "ResourceId": {
+     "Ref": "Apiv1tenant45BDE9B2"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/tenant/PATCH/Resource"
+   }
+  },
+  "Apiv1menus85334F2D": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "Apiv1D42035C8"
+    },
+    "PathPart": "menus",
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/menus/Resource"
+   }
+  },
+  "Apiv1menusGET5E73BD73": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "listMenus",
+    "ResourceId": {
+     "Ref": "Apiv1menus85334F2D"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/menus/GET/Resource"
+   }
+  },
+  "Apiv1menusPOST70D64842": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "createMenu",
+    "ResourceId": {
+     "Ref": "Apiv1menus85334F2D"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/menus/POST/Resource"
+   }
+  },
+  "Apiv1menusmenuIdADC6EB55": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "Apiv1menus85334F2D"
+    },
+    "PathPart": "{menuId}",
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/menus/{menuId}/Resource"
+   }
+  },
+  "Apiv1menusmenuIdGET53E78C39": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "getMenu",
+    "ResourceId": {
+     "Ref": "Apiv1menusmenuIdADC6EB55"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/menus/{menuId}/GET/Resource"
+   }
+  },
+  "Apiv1menusmenuIdPATCH05CD43BB": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "PATCH",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "updateMenu",
+    "ResourceId": {
+     "Ref": "Apiv1menusmenuIdADC6EB55"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/menus/{menuId}/PATCH/Resource"
+   }
+  },
+  "Apiv1slotsAAD6A321": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "Apiv1D42035C8"
+    },
+    "PathPart": "slots",
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/slots/Resource"
+   }
+  },
+  "Apiv1slotsGET5038B9A6": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "listSlots",
+    "ResourceId": {
+     "Ref": "Apiv1slotsAAD6A321"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/slots/GET/Resource"
+   }
+  },
+  "Apiv1slotsPOST5EFBE8EA": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "createSlot",
+    "ResourceId": {
+     "Ref": "Apiv1slotsAAD6A321"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/slots/POST/Resource"
+   }
+  },
+  "Apiv1slotsslotId9AB7201C": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "Apiv1slotsAAD6A321"
+    },
+    "PathPart": "{slotId}",
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/slots/{slotId}/Resource"
+   }
+  },
+  "Apiv1slotsslotIdGETEC7FFBD1": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "getSlot",
+    "ResourceId": {
+     "Ref": "Apiv1slotsslotId9AB7201C"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/slots/{slotId}/GET/Resource"
+   }
+  },
+  "Apiv1slotsslotIdPATCH5FEB58FC": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "PATCH",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "updateSlot",
+    "ResourceId": {
+     "Ref": "Apiv1slotsslotId9AB7201C"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/slots/{slotId}/PATCH/Resource"
+   }
+  },
+  "Apiv1reservationsB367BB57": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "Apiv1D42035C8"
+    },
+    "PathPart": "reservations",
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/reservations/Resource"
+   }
+  },
+  "Apiv1reservationsGET6C7FCE4F": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "listReservations",
+    "ResourceId": {
+     "Ref": "Apiv1reservationsB367BB57"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/reservations/GET/Resource"
+   }
+  },
+  "Apiv1reservationsreservationId47B695DA": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "Apiv1reservationsB367BB57"
+    },
+    "PathPart": "{reservationId}",
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/Resource"
+   }
+  },
+  "Apiv1reservationsreservationIdGETFFDD505C": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "getReservation",
+    "ResourceId": {
+     "Ref": "Apiv1reservationsreservationId47B695DA"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/GET/Resource"
+   }
+  },
+  "Apiv1reservationsreservationIdPATCHCF4EE210": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "PATCH",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "updateReservation",
+    "ResourceId": {
+     "Ref": "Apiv1reservationsreservationId47B695DA"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/PATCH/Resource"
+   }
+  },
+  "Apiv1reservationsreservationIdcancelEF6FD4A0": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "Apiv1reservationsreservationId47B695DA"
+    },
+    "PathPart": "cancel",
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/cancel/Resource"
+   }
+  },
+  "Apiv1reservationsreservationIdcancelPOST0D54232D": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "TenantApiFunctionA859C5D0",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "cancelReservation",
+    "ResourceId": {
+     "Ref": "Apiv1reservationsreservationIdcancelEF6FD4A0"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/cancel/POST/Resource"
    }
   },
   "ApipublicF5536EC5": {
@@ -1148,6 +1733,38 @@
    },
    "Metadata": {
     "aws:cdk:path": "Reservo-dev-Api/Api/Default/public/{slug}/GET/Resource"
+   }
+  },
+  "ApiApiPermissionApiScopedReservodevApiTenantApiFunction361BF4A6ReservodevApi5AC2BD1D1D3431EA": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "TenantApiFunctionA859C5D0",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:ap-northeast-1:649241307730:",
+       {
+        "Ref": "ApiF70053CD"
+       },
+       "/*/*/*"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/ApiPermission.ApiScoped.ReservodevApiTenantApiFunction361BF4A6.ReservodevApi5AC2BD1D"
    }
   },
   "ApiUsagePlanfree6BB9EBC4": {

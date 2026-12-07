@@ -1,0 +1,94 @@
+/**
+ * リクエストの検証スキーマ。api/openapi.yaml の components.schemas と対応させる。
+ * 未知の項目は受け付けない（strict）。
+ */
+import { z } from "zod";
+
+export const ulid = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, "ULIDの形式で指定してください");
+const zonedDateTime = z.iso.datetime({ offset: true, message: "タイムゾーン付きの日時で指定してください" });
+const nonEmpty = (max: number) => z.string().trim().min(1).max(max);
+
+const atLeastOne = <T extends z.ZodRawShape>(shape: T) =>
+  z
+    .object(shape)
+    .strict()
+    .refine((v) => Object.keys(v).length > 0, { message: "変更する項目を1つ以上指定してください" });
+
+// --- テナント ---------------------------------------------------------------
+export const TenantUpdate = atLeastOne({
+  name: nonEmpty(100).optional(),
+  contactEmail: z.email().optional(),
+  description: z.string().max(1000).optional(),
+});
+
+// --- メニュー ---------------------------------------------------------------
+const duration = z.number().int().min(5).max(480).multipleOf(5);
+const price = z.number().int().min(0);
+
+export const MenuCreate = z
+  .object({
+    name: nonEmpty(100),
+    description: z.string().max(1000).optional(),
+    durationMinutes: duration,
+    priceJpy: price,
+  })
+  .strict();
+
+export const MenuUpdate = atLeastOne({
+  name: nonEmpty(100).optional(),
+  description: z.string().max(1000).optional(),
+  durationMinutes: duration.optional(),
+  priceJpy: price.optional(),
+  active: z.boolean().optional(),
+});
+
+export const MenuListQuery = z.object({
+  includeInactive: z.enum(["true", "false"]).optional(),
+  cursor: z.string().max(2048).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+// --- 予約枠 -----------------------------------------------------------------
+export const SlotCreate = z
+  .object({
+    menuId: ulid,
+    startAt: zonedDateTime,
+    capacity: z.number().int().min(1).max(100),
+  })
+  .strict();
+
+export const SlotUpdate = atLeastOne({
+  capacity: z.number().int().min(1).max(100).optional(),
+  status: z.enum(["open", "closed"]).optional(),
+});
+
+export const SlotListQuery = z.object({
+  from: zonedDateTime,
+  to: zonedDateTime,
+  menuId: ulid.optional(),
+  cursor: z.string().max(2048).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+// --- 予約 -------------------------------------------------------------------
+export const ReservationStatus = z.enum(["pending", "confirmed", "cancelled"]);
+
+export const ReservationListQuery = z.object({
+  date: z.iso.date(),
+  status: z
+    .string()
+    .transform((v) => v.split(","))
+    .pipe(z.array(ReservationStatus).min(1))
+    .optional(),
+  cursor: z.string().max(2048).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export const ReservationUpdate = atLeastOne({
+  slotId: ulid.optional(),
+  note: z.string().max(500).optional(),
+});
+
+export const CancelRequest = z
+  .object({ reason: z.string().max(200).optional() })
+  .strict();

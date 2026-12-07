@@ -107,6 +107,17 @@ describe("業務Lambdaの実行ロール", () => {
   });
 });
 
+describe("オーソライザーのロール", () => {
+  it("テナント台帳はIDでの取得とslugの索引の検索だけ。Scan や書き込みはできない", () => {
+    const policies = api.findResources("AWS::IAM::Policy") as Resources;
+    const authorizer = Object.entries(policies).filter(([id]) => id.startsWith("AuthorizerFunction"));
+    const actions = authorizer.flatMap(([, p]) =>
+      (p.Properties.PolicyDocument as { Statement: Statement[] }).Statement.flatMap(actionsOf),
+    );
+    expect(actions.filter((a) => a.startsWith("dynamodb:")).sort()).toEqual(["dynamodb:GetItem", "dynamodb:Query"]);
+  });
+});
+
 describe("Cognito（ADR-002）", () => {
   it("custom:tenant_id と custom:role をユーザー自身は書き換えられない", () => {
     const clients = api.findResources("AWS::Cognito::UserPoolClient") as Resources;
