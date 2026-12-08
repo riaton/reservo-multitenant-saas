@@ -32,6 +32,7 @@ const verifier = CognitoJwtVerifier.create({
 });
 
 export const handler = createAuthorizer({
+  unknownShopApiKey: env("UNKNOWN_SHOP_API_KEY"),
   async verifyIdToken(token) {
     return verifier.verify(token);
   },

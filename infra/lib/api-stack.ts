@@ -17,6 +17,9 @@ export interface ApiStackProps extends StackProps {
   readonly isolationTestRoleArn?: string;
 }
 
+/** 存在しない店舗のslugに使うAPIキーの値。秘密ではない（流量制限の入れ物）ので固定値でよい */
+const unknownShopApiKeyValue = (stage: string) => `reservo-${stage}-unknown-shop-bucket`;
+
 const SILO_TABLE_PREFIX = "ReservoTenantData-";
 
 /**
@@ -38,6 +41,15 @@ export const TENANT_API_ROUTES = [
   { method: "GET", path: "/v1/reservations/{reservationId}", operationId: "getReservation" },
   { method: "PATCH", path: "/v1/reservations/{reservationId}", operationId: "updateReservation" },
   { method: "POST", path: "/v1/reservations/{reservationId}/cancel", operationId: "cancelReservation" },
+] as const;
+
+/** API Gateway に登録する公開APIの経路（ログイン不要。テナントはslugから特定する） */
+export const PUBLIC_API_ROUTES = [
+  { method: "GET", path: "/public/{slug}", operationId: "getPublicShop" },
+  { method: "GET", path: "/public/{slug}/slots", operationId: "listPublicSlots" },
+  { method: "POST", path: "/public/{slug}/reservations", operationId: "createPendingReservation" },
+  { method: "POST", path: "/public/{slug}/reservations/{reservationId}/confirm", operationId: "confirmReservation" },
+  { method: "POST", path: "/public/{slug}/reservations/{reservationId}/cancel", operationId: "cancelReservationByCustomer" },
 ] as const;
 const fromRoot = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 
@@ -143,6 +155,33 @@ export class ApiStack extends Stack {
       logGroup: new logs.LogGroup(this, "TenantApiLogs", { retention: logs.RetentionDays.ONE_MONTH }),
     });
 
+    // 公開API（/public/{slug}）。メールは既定ではログに出すだけ。`-c mailFrom=...` でSESから送る
+    const mailFrom = this.node.tryGetContext("mailFrom") as string | undefined;
+    const publicApiFn = new NodejsFunction(this, "PublicApiFunction", {
+      ...nodeDefaults,
+      entry: fromRoot("services/api/src/entry.ts"),
+      handler: "publicApiHandler",
+      role: this.businessRole,
+      environment: {
+        ...businessEnv,
+        PUBLIC_WEB_BASE_URL: String(this.node.tryGetContext("publicWebBaseUrl") ?? "https://reservo.app"),
+        MAIL_MODE: mailFrom ? "ses" : "log",
+        ...(mailFrom ? { MAIL_FROM: mailFrom } : {}),
+      },
+      logGroup: new logs.LogGroup(this, "PublicApiLogs", { retention: logs.RetentionDays.ONE_MONTH }),
+    });
+    if (mailFrom) {
+      // 送信元アドレスを固定する。予約客の個人情報以外の権限は増やさない
+      this.businessRole.addToPolicy(
+        new iam.PolicyStatement({
+          sid: "SendReservationMail",
+          actions: ["ses:SendEmail"],
+          resources: ["*"],
+          conditions: { StringEquals: { "ses:FromAddress": mailFrom } },
+        }),
+      );
+    }
+
     // オーソライザーはテナント台帳だけを読む
     const authorizerFn = new NodejsFunction(this, "AuthorizerFunction", {
       ...nodeDefaults,
@@ -152,6 +191,7 @@ export class ApiStack extends Stack {
         TENANT_REGISTRY_TABLE: data.tenantRegistry.tableName,
         USER_POOL_ID: this.userPool.userPoolId,
         USER_POOL_CLIENT_ID: this.userPoolClient.userPoolClientId,
+        UNKNOWN_SHOP_API_KEY: unknownShopApiKeyValue(props.stage),
       },
       logGroup: new logs.LogGroup(this, "AuthorizerLogs", { retention: logs.RetentionDays.ONE_MONTH }),
     });
@@ -201,17 +241,14 @@ export class ApiStack extends Stack {
       });
     }
 
-    // 公開APIの骨組み。ハンドラーはフェーズ1の実装で追加する
-    this.api.root.addResource("public").addResource("{slug}").addMethod("GET", new apigateway.MockIntegration({
-      integrationResponses: [{ statusCode: "501" }],
-      passthroughBehavior: apigateway.PassthroughBehavior.NEVER,
-      requestTemplates: { "application/json": '{"statusCode": 501}' },
-    }), {
-      authorizer: publicAuthorizer,
-      apiKeyRequired: true,
-      operationName: "getPublicShop",
-      methodResponses: [{ statusCode: "501" }],
-    });
+    const publicApiIntegration = new apigateway.LambdaIntegration(publicApiFn, { scopePermissionToMethod: false });
+    for (const route of PUBLIC_API_ROUTES) {
+      this.api.root.resourceForPath(route.path).addMethod(route.method, publicApiIntegration, {
+        authorizer: publicAuthorizer,
+        apiKeyRequired: true,
+        operationName: route.operationId,
+      });
+    }
 
     // プランごとの使用量プラン。テナントのAPIキーはオンボーディングで作って紐付ける
     const usagePlanIds: Record<string, string> = {};
@@ -223,6 +260,16 @@ export class ApiStack extends Stack {
         apiStages: [{ api: this.api, stage: this.api.deploymentStage }],
       });
       usagePlanIds[plan] = usagePlan.usagePlanId;
+      if (plan === "free") {
+        // 存在しない店舗のslugへのアクセスは、このキー1つに集めて Free の流量制限をかける
+        usagePlan.addApiKey(
+          new apigateway.ApiKey(this, "UnknownShopApiKey", {
+            apiKeyName: `reservo-${props.stage}-unknown-shop`,
+            value: unknownShopApiKeyValue(props.stage),
+            description: "Rate-limit bucket for requests to unknown shop slugs",
+          }),
+        );
+      }
     }
 
     // API Gateway が返すエラーも problem+json に揃える

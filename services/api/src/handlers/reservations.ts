@@ -7,48 +7,12 @@ import { conflict, notFound, versionMismatch } from "../lib/errors.js";
 import { decodeCursor, encodeCursor } from "../lib/pagination.js";
 import { jsonBody, pathParam, query, requireIfMatch, validate } from "../lib/request.js";
 import { tenantTimezone } from "../lib/tenant-settings.js";
-import { toZonedIso, zonedParts } from "../lib/time.js";
+import { toZonedIso } from "../lib/time.js";
 import { CancelRequest, ReservationListQuery, ReservationUpdate, ulid as ulidSchema } from "../schemas.js";
 import { findSlot, slotKey } from "./slots.js";
+import { dateIndexKeys, reservationKey, type ReservationItem } from "../lib/reservation-model.js";
 
 type Reservation = Schema<"Reservation">;
-type ReservationStatus = Schema<"ReservationStatus">;
-
-/**
- * 予約（AP5、AP6）。
- * - 本体：PK = {tenantId}#RES#{reservationId}, SK = META
- * - 日付別の一覧：GSI1PK = {tenantId}#RESDATE#{店舗の日付}, GSI1SK = {店舗の時刻}#{reservationId}
- */
-interface ReservationItem {
-  readonly PK: string;
-  readonly SK: "META";
-  readonly reservationId: string;
-  readonly slotId: string;
-  readonly menuId: string;
-  readonly menuName?: string;
-  readonly startAt: string;
-  readonly endAt: string;
-  readonly status: ReservationStatus;
-  readonly customer: Schema<"Customer">;
-  readonly note?: string;
-  readonly confirmedAt?: string;
-  readonly cancelledAt?: string;
-  readonly cancelledBy?: "customer" | "staff";
-  readonly cancelReason?: string;
-  readonly version: number;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-const reservationKey = (tenantId: string, reservationId: string) => ({
-  PK: `${tenantId}#RES#${reservationId}`,
-  SK: "META",
-});
-
-function dateIndexKeys(tenantId: string, reservationId: string, startAtUtc: string, timezone: string) {
-  const local = zonedParts(new Date(startAtUtc), timezone);
-  return { GSI1PK: `${tenantId}#RESDATE#${local.date}`, GSI1SK: `${local.time}#${reservationId}` };
-}
 
 function toReservation(item: ReservationItem, timezone: string): Reservation {
   return {

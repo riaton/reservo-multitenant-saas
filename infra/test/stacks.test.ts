@@ -107,6 +107,24 @@ describe("業務Lambdaの実行ロール", () => {
   });
 });
 
+describe("メール送信（-c mailFrom）", () => {
+  it("SESを使う場合も、送信元アドレスを固定した ses:SendEmail だけが加わる", () => {
+    const app = new App({ context: { "aws:cdk:bundling-stacks": [], mailFrom: "noreply@reservo.example" } });
+    const env = { region: "ap-northeast-1" };
+    const dataStack = new DataStack(app, "Data", { env, stage: "test" });
+    const stack = new ApiStack(app, "Api", { env, stage: "test", data: dataStack });
+    const template = Template.fromStack(stack);
+    const roleId = stack.getLogicalId(stack.businessRole.node.defaultChild as never);
+    const statements = Object.values(template.findResources("AWS::IAM::Policy") as Resources)
+      .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
+      .flatMap((p) => (p.Properties.PolicyDocument as { Statement: Statement[] }).Statement);
+
+    expect(statements.flatMap(actionsOf).sort()).toEqual(["ses:SendEmail", "sts:AssumeRole", "sts:TagSession"]);
+    const ses = statements.find((s) => actionsOf(s).includes("ses:SendEmail"));
+    expect(ses?.Condition).toEqual({ StringEquals: { "ses:FromAddress": "noreply@reservo.example" } });
+  });
+});
+
 describe("オーソライザーのロール", () => {
   it("テナント台帳はIDでの取得とslugの索引の検索だけ。Scan や書き込みはできない", () => {
     const policies = api.findResources("AWS::IAM::Policy") as Resources;

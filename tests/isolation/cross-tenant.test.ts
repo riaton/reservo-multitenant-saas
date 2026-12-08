@@ -20,6 +20,7 @@ const api = {
   url: env.ISOLATION_API_URL,
   tokenA: env.TENANT_A_ID_TOKEN,
   tenantA: env.TENANT_A_ID,
+  slugA: env.TENANT_A_SLUG,
   tenantB: env.TENANT_B_ID,
   reservationB: env.TENANT_B_RESERVATION_ID,
 };
@@ -35,12 +36,18 @@ const LEDGER_TABLE = env.LEDGER_TABLE ?? "ReservoUsageLedger";
 const apiConfigured = Object.values(api).every(Boolean);
 const iamConfigured = Boolean(iamConfig.roleArn && iamConfig.tenantA && iamConfig.tenantB);
 
-async function call(path: string, init: { token?: string; headers?: Record<string, string> } = {}) {
+async function call(
+  path: string,
+  init: { token?: string; headers?: Record<string, string>; method?: string; body?: unknown } = {},
+) {
   const response = await fetch(`${api.url}${path}`, {
+    method: init.method ?? "GET",
     headers: {
       ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
+      ...(init.body === undefined ? {} : { "content-type": "application/json" }),
       ...init.headers,
     },
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   return { status: response.status, body: (await response.json().catch(() => ({}))) as Record<string, unknown> };
 }
@@ -69,6 +76,21 @@ describe.skipIf(!apiConfigured)("API：テナントAのトークンではテナ�
   it("トークンが無ければ 401", async () => {
     const { status } = await call("/v1/tenant");
     expect(status).toBe(401);
+  });
+
+  it("公開API：テナントAの店舗のURLで、テナントBの予約を確定しようとしても 404", async () => {
+    const { status, body } = await call(`/public/${api.slugA}/reservations/${api.reservationB}/confirm`, {
+      method: "POST",
+      body: { token: "x".repeat(43) },
+    });
+    expect(status).toBe(404);
+    expect(body.type).toBe("https://docs.reservo.app/problems/not-found");
+  });
+
+  it("公開API：存在しない店舗のslugは 404", async () => {
+    const { status, body } = await call(`/public/no-such-shop-${Date.now()}`);
+    expect(status).toBe(404);
+    expect(body.type).toBe("https://docs.reservo.app/problems/not-found");
   });
 });
 

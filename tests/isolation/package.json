@@ -9,12 +9,12 @@
     "seed": "tsx seed.ts"
   },
   "devDependencies": {
-    "@aws-sdk/client-api-gateway": "^3.1184.0",
-    "@aws-sdk/client-cloudformation": "^3.1184.0",
-    "@aws-sdk/client-cognito-identity-provider": "^3.1184.0",
-    "@aws-sdk/client-dynamodb": "^3.1179.0",
-    "@aws-sdk/client-sts": "^3.1179.0",
-    "@aws-sdk/lib-dynamodb": "^3.1179.0",
+    "@aws-sdk/client-api-gateway": "^3.1185.0",
+    "@aws-sdk/client-cloudformation": "^3.1185.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.1185.0",
+    "@aws-sdk/client-dynamodb": "^3.1185.0",
+    "@aws-sdk/client-sts": "^3.1185.0",
+    "@aws-sdk/lib-dynamodb": "^3.1185.0",
     "tsx": "^4.23.15"
   }
 }

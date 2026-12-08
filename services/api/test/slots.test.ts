@@ -12,7 +12,7 @@ beforeEach(() => {
   ddb.reset();
   clearTenantSettingsCache();
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  ddb.on(GetCommand, { ProjectionExpression: "timezone" }).resolves(TIMEZONE_ITEM);
+  ddb.on(GetCommand, { ProjectionExpression: "#name, timezone, description" }).resolves(TIMEZONE_ITEM);
 });
 afterEach(() => vi.useRealTimers());
 

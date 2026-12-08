@@ -29,7 +29,7 @@ const confirmed = {
 beforeEach(() => {
   ddb.reset();
   clearTenantSettingsCache();
-  ddb.on(GetCommand, { ProjectionExpression: "timezone" }).resolves(TIMEZONE_ITEM);
+  ddb.on(GetCommand, { ProjectionExpression: "#name, timezone, description" }).resolves(TIMEZONE_ITEM);
 });
 
 describe("予約の取得", () => {

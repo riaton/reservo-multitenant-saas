@@ -92,3 +92,33 @@ export const ReservationUpdate = atLeastOne({
 export const CancelRequest = z
   .object({ reason: z.string().max(200).optional() })
   .strict();
+
+// --- 公開API ----------------------------------------------------------------
+const customer = z
+  .object({
+    name: nonEmpty(50),
+    email: z.email(),
+    phone: z
+      .string()
+      .regex(/^\+[1-9][0-9]{6,14}$/, "E.164形式（例：+819012345678）で指定してください")
+      .optional(),
+  })
+  .strict();
+
+export const PublicReservationCreate = z
+  .object({
+    slotId: ulid,
+    customer,
+    note: z.string().max(500).optional(),
+  })
+  .strict();
+
+export const ReservationToken = z.object({ token: z.string().min(32).max(128) }).strict();
+
+export const PublicSlotListQuery = SlotListQuery;
+
+export const IdempotencyKey = z
+  .string()
+  .min(16)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/, "英数字、ハイフン、アンダースコアで指定してください");

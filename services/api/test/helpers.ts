@@ -57,4 +57,4 @@ export async function problemOf(promise: Promise<unknown>) {
 }
 
 /** 店舗のタイムゾーンの読み込み（tenant-settings）に応答する */
-export const TIMEZONE_ITEM = { Item: { timezone: "Asia/Tokyo" } };
+export const TIMEZONE_ITEM = { Item: { name: "ヘアサロンA", timezone: "Asia/Tokyo" } };

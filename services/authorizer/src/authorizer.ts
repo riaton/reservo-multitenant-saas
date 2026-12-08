@@ -27,6 +27,11 @@ export interface AuthorizerDeps {
   verifyIdToken(token: string): Promise<IdTokenClaims>;
   findTenantById(tenantId: string): Promise<TenantRecord | undefined>;
   findTenantBySlug(slug: string): Promise<TenantRecord | undefined>;
+  /**
+   * 存在しない店舗のslugに使うAPIキーの値。Freeプランの使用量プランに紐付いていて、
+   * slugの総当たりにも流量制限をかける
+   */
+  readonly unknownShopApiKey: string;
 }
 
 /** API Gatewayにこの文字列のエラーを投げると 401 になる */
@@ -75,8 +80,12 @@ export function createAuthorizer(deps: AuthorizerDeps) {
       const slug = event.pathParameters?.slug;
       const tenant = slug ? await deps.findTenantBySlug(slug) : undefined;
       if (!tenant || tenant.status !== "active") {
-        // TODO(フェーズ1): 仕様（openapi.yaml）では 404。Gateway Response で problem+json の 404 に揃える
-        return result("Deny", event.methodArn, "anonymous");
+        // 拒否（403）にはせず、印を付けて通す。公開APIのLambdaが 404 を返す（仕様どおり）
+        return {
+          ...result("Allow", event.methodArn, "anonymous"),
+          usageIdentifierKey: deps.unknownShopApiKey,
+          context: { shopNotFound: "true", role: "anyone" },
+        };
       }
       return result("Allow", event.methodArn, "anonymous", tenant, { role: "anyone" });
     }

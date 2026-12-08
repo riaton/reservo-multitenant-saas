@@ -247,6 +247,7 @@ async function main() {
       ISOLATION_API_URL: apiUrl,
       TENANT_SCOPED_ROLE_ARN: required(outputs, "TenantScopedRoleArn"),
       TENANT_A_ID: tenantA.tenantId,
+      TENANT_A_SLUG: tenantA.slug,
       TENANT_B_ID: tenantB.tenantId,
       TENANT_B_RESERVATION_ID: reservationB,
       TENANT_A_ID_TOKEN: tokenA,

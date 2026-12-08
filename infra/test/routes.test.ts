@@ -4,29 +4,38 @@ import { App } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { LogMailer } from "../../services/api/src/lib/mailer.js";
+import { publicApiRoutes } from "../../services/api/src/public/routes.js";
 import { tenantApiRoutes } from "../../services/api/src/routes.js";
-import { ApiStack, TENANT_API_ROUTES } from "../lib/api-stack.js";
+import { ApiStack, PUBLIC_API_ROUTES, TENANT_API_ROUTES } from "../lib/api-stack.js";
 import { DataStack } from "../lib/data-stack.js";
 
 const spec = parse(readFileSync(fileURLToPath(new URL("../../api/openapi.yaml", import.meta.url)), "utf8")) as {
   paths: Record<string, Record<string, { operationId: string }>>;
 };
 
-describe("テナントAPIの経路", () => {
+const ALL_ROUTES = [...TENANT_API_ROUTES, ...PUBLIC_API_ROUTES];
+
+describe("テナントAPIと公開APIの経路", () => {
   it("API Gateway に登録する経路と、Lambdaの実装の経路が一致する", () => {
-    const registered = TENANT_API_ROUTES.map((r) => `${r.method} ${r.path}`).sort();
-    const implemented = tenantApiRoutes.map((r) => `${r.method} ${r.resource}`).sort();
+    const registered = ALL_ROUTES.map((r) => `${r.method} ${r.path}`).sort();
+    const implemented = [
+      ...tenantApiRoutes,
+      ...publicApiRoutes({ mailer: new LogMailer(), webBaseUrl: "https://example.invalid" }),
+    ]
+      .map((r) => `${r.method} ${r.resource}`)
+      .sort();
     expect(registered).toEqual(implemented);
   });
 
-  it.each(TENANT_API_ROUTES.map((r) => [`${r.method} ${r.path}`, r] as const))(
+  it.each(ALL_ROUTES.map((r) => [`${r.method} ${r.path}`, r] as const))(
     "%s の operationId が仕様と一致する",
     (_, route) => {
       expect(spec.paths[route.path]?.[route.method.toLowerCase()]?.operationId).toBe(route.operationId);
     },
   );
 
-  it("すべての経路にオーソライザーとAPIキーが必須で、Lambdaの呼び出し許可はAPI全体で1つ", () => {
+  it("すべての経路にオーソライザーとAPIキーが必須で、Lambdaの呼び出し許可はLambdaごとに1つ", () => {
     const app = new App({ context: { "aws:cdk:bundling-stacks": [] } });
     const env = { region: "ap-northeast-1" };
     const data = new DataStack(app, "Data", { env, stage: "test" });
@@ -35,15 +44,21 @@ describe("テナントAPIの経路", () => {
     const methods = Object.values(template.findResources("AWS::ApiGateway::Method")) as {
       Properties: { OperationName?: string; AuthorizationType: string; ApiKeyRequired: boolean };
     }[];
-    const tenantMethods = methods.filter((m) => TENANT_API_ROUTES.some((r) => r.operationId === m.Properties.OperationName));
-    expect(tenantMethods).toHaveLength(TENANT_API_ROUTES.length);
-    for (const m of tenantMethods) {
+    const routedMethods = methods.filter((m) => ALL_ROUTES.some((r) => r.operationId === m.Properties.OperationName));
+    expect(routedMethods).toHaveLength(ALL_ROUTES.length);
+    for (const m of routedMethods) {
       expect(m.Properties).toMatchObject({ AuthorizationType: "CUSTOM", ApiKeyRequired: true });
     }
 
-    const tenantApiPermissions = Object.values(template.findResources("AWS::Lambda::Permission")).filter((p) =>
-      JSON.stringify(p).includes("TenantApiFunction"),
-    );
-    expect(tenantApiPermissions).toHaveLength(1);
+    for (const fn of ["TenantApiFunction", "PublicApiFunction"]) {
+      const permissions = Object.values(template.findResources("AWS::Lambda::Permission")).filter((p) =>
+        JSON.stringify(p).includes(fn),
+      );
+      expect(permissions, fn).toHaveLength(1);
+    }
+
+    // 存在しない店舗のslug用のAPIキーは、Free の使用量プランに紐付いている
+    template.hasResourceProperties("AWS::ApiGateway::ApiKey", { Value: "reservo-test-unknown-shop-bucket" });
+    template.resourceCountIs("AWS::ApiGateway::UsagePlanKey", 1);
   });
 });

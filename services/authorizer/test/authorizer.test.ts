@@ -21,6 +21,7 @@ function deps(overrides: Partial<AuthorizerDeps> = {}): AuthorizerDeps {
     verifyIdToken: vi.fn(async () => ({ sub: "user-1", "custom:tenant_id": TENANT_A, "custom:role": "manager" })),
     findTenantById: vi.fn(async (id: string) => (id === TENANT_A ? salonA : undefined)),
     findTenantBySlug: vi.fn(async (slug: string) => (slug === "salon-a" ? salonA : undefined)),
+    unknownShopApiKey: "key-unknown-shop",
     ...overrides,
   };
 }
@@ -108,8 +109,14 @@ describe("公開API", () => {
     expect(d.verifyIdToken).not.toHaveBeenCalled();
   });
 
-  it("存在しないslugは Deny", async () => {
-    const result = await createAuthorizer(deps())(publicEvent("no-such-shop"));
-    expect(result.policyDocument.Statement[0]).toMatchObject({ Effect: "Deny" });
+  it.each([
+    ["存在しない", deps()],
+    ["停止中の", deps({ findTenantBySlug: vi.fn(async () => ({ ...salonA, status: "suspended" as const })) })],
+  ])("%s店舗のslugは、拒否せず shopNotFound の印と専用のAPIキーを返す（Lambdaが404を返す）", async (_, d) => {
+    const result = await createAuthorizer(d)(publicEvent("no-such-shop"));
+    expect(result.policyDocument.Statement[0]).toMatchObject({ Effect: "Allow" });
+    expect(result.context).toEqual({ shopNotFound: "true", role: "anyone" });
+    expect(result.context).not.toHaveProperty("tenantId");
+    expect(result.usageIdentifierKey).toBe("key-unknown-shop");
   });
 });
