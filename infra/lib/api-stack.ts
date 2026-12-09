@@ -8,6 +8,7 @@ import * as logs from "aws-cdk-lib/aws-logs";
 import type { Construct } from "constructs";
 import { fileURLToPath } from "node:url";
 import type { DataStack } from "./data-stack.js";
+import { Onboarding } from "./onboarding.js";
 import { TenantScopedRole, tenantScopedRoleName } from "./tenant-scoped-role.js";
 
 export interface ApiStackProps extends StackProps {
@@ -51,6 +52,19 @@ export const PUBLIC_API_ROUTES = [
   { method: "POST", path: "/public/{slug}/reservations/{reservationId}/confirm", operationId: "confirmReservation" },
   { method: "POST", path: "/public/{slug}/reservations/{reservationId}/cancel", operationId: "cancelReservationByCustomer" },
 ] as const;
+
+/** API Gateway に登録する管理APIの経路（IAM認証。プラットフォーム運営者だけ） */
+export const ADMIN_API_ROUTES = [
+  { method: "GET", path: "/admin/tenants", operationId: "adminListTenants" },
+  { method: "POST", path: "/admin/tenants", operationId: "adminCreateTenant" },
+  { method: "GET", path: "/admin/tenants/{tenantId}", operationId: "adminGetTenant" },
+  { method: "PATCH", path: "/admin/tenants/{tenantId}", operationId: "adminUpdateTenant" },
+  { method: "DELETE", path: "/admin/tenants/{tenantId}", operationId: "adminDeleteTenant" },
+] as const;
+
+/** 使用量プランの名前。管理APIは名前からIDを引く（IDを渡すと、デプロイとの間で依存が循環する） */
+export const usagePlanName = (stage: string, plan: string) => `reservo-${stage}-${plan}`;
+
 const fromRoot = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 
 const PLAN_LIMITS = {
@@ -62,9 +76,18 @@ const PLAN_LIMITS = {
 export class ApiStack extends Stack {
   readonly userPool: cognito.UserPool;
   readonly userPoolClient: cognito.UserPoolClient;
-  /** 業務Lambdaの実行ロール。DBの権限を持たず、TenantScopedRole を引き受けることしかできない */
+  /** テナントAPIのLambdaの実行ロール。DBの権限を持たず、TenantScopedRole を引き受けることしかできない */
   readonly businessRole: iam.Role;
+  /** 公開APIのLambdaの実行ロール。TenantScopedRole の引き受けと、（設定時のみ）メール送信だけ */
+  readonly publicApiRole: iam.Role;
   readonly tenantScopedRole: TenantScopedRole;
+  /** 管理APIのLambdaの実行ロール。テナント台帳だけを読み書きする（業務データには触れない） */
+  readonly adminApiRole: iam.Role;
+  /** テナント削除のLambdaの実行ロール */
+  readonly deletionRole: iam.Role;
+  readonly onboarding: Onboarding;
+  /** 管理APIを呼べるようにする管理ポリシー。プラットフォーム運営者のIAMユーザーやロールに付ける */
+  readonly adminInvokePolicy: iam.ManagedPolicy;
   readonly api: apigateway.RestApi;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
@@ -113,16 +136,25 @@ export class ApiStack extends Stack {
       loggingFormat: lambda.LoggingFormat.JSON,
     };
 
-    // 業務Lambdaの実行ロール：基本のログ出力と、TenantScopedRole の引き受けだけ
-    this.businessRole = new iam.Role(this, "BusinessFunctionRole", {
-      assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
-      managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName("service-role/AWSLambdaBasicExecutionRole")],
-      description: "Reservo business functions. No data store permissions; can only assume TenantScopedRole.",
-    });
+    // 業務Lambdaの実行ロール：基本のログ出力と、TenantScopedRole の引き受けだけ。Lambdaごとに分ける
+    const functionRole = (id: string, description: string) =>
+      new iam.Role(this, id, {
+        assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
+        managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName("service-role/AWSLambdaBasicExecutionRole")],
+        description,
+      });
+    this.businessRole = functionRole(
+      "BusinessFunctionRole",
+      "Reservo tenant API function. No data store permissions; can only assume TenantScopedRole.",
+    );
+    this.publicApiRole = functionRole(
+      "PublicApiFunctionRole",
+      "Reservo public API function. No data store permissions; can only assume TenantScopedRole and send mail.",
+    );
 
     this.tenantScopedRole = new TenantScopedRole(this, "TenantScopedRole", {
       roleName: tenantScopedRoleName(props.stage),
-      assumedBy: this.businessRole,
+      assumedBy: [this.businessRole, this.publicApiRole],
       poolTable: data.poolTable,
       usageLedger: data.usageLedger,
       poolKey: data.poolKey,
@@ -130,13 +162,15 @@ export class ApiStack extends Stack {
       siloTablePrefix: SILO_TABLE_PREFIX,
       ...(isolationTestRoleArn ? { isolationTestRoleArn } : {}),
     });
-    this.businessRole.addToPolicy(
-      new iam.PolicyStatement({
-        sid: "AssumeTenantScopedRole",
-        actions: ["sts:AssumeRole", "sts:TagSession"],
-        resources: [this.tenantScopedRole.role.roleArn],
-      }),
-    );
+    for (const role of [this.businessRole, this.publicApiRole]) {
+      role.addToPolicy(
+        new iam.PolicyStatement({
+          sid: "AssumeTenantScopedRole",
+          actions: ["sts:AssumeRole", "sts:TagSession"],
+          resources: [this.tenantScopedRole.role.roleArn],
+        }),
+      );
+    }
 
     const businessEnv = {
       TENANT_SCOPED_ROLE_ARN: this.tenantScopedRole.role.roleArn,
@@ -161,7 +195,7 @@ export class ApiStack extends Stack {
       ...nodeDefaults,
       entry: fromRoot("services/api/src/entry.ts"),
       handler: "publicApiHandler",
-      role: this.businessRole,
+      role: this.publicApiRole,
       environment: {
         ...businessEnv,
         PUBLIC_WEB_BASE_URL: String(this.node.tryGetContext("publicWebBaseUrl") ?? "https://reservo.app"),
@@ -171,8 +205,8 @@ export class ApiStack extends Stack {
       logGroup: new logs.LogGroup(this, "PublicApiLogs", { retention: logs.RetentionDays.ONE_MONTH }),
     });
     if (mailFrom) {
-      // 送信元アドレスを固定する。予約客の個人情報以外の権限は増やさない
-      this.businessRole.addToPolicy(
+      // 送信元アドレスを固定する。付けるのは公開APIのロールだけ
+      this.publicApiRole.addToPolicy(
         new iam.PolicyStatement({
           sid: "SendReservationMail",
           actions: ["ses:SendEmail"],
@@ -254,7 +288,7 @@ export class ApiStack extends Stack {
     const usagePlanIds: Record<string, string> = {};
     for (const [plan, limits] of Object.entries(PLAN_LIMITS)) {
       const usagePlan = this.api.addUsagePlan(`UsagePlan-${plan}`, {
-        name: `reservo-${plan}`,
+        name: usagePlanName(props.stage, plan),
         throttle: { rateLimit: limits.rateLimit, burstLimit: limits.burstLimit },
         quota: { limit: limits.quota, period: apigateway.Period.MONTH },
         apiStages: [{ api: this.api, stage: this.api.deploymentStage }],
@@ -271,6 +305,123 @@ export class ApiStack extends Stack {
         );
       }
     }
+
+    // --- 管理API（/admin）とオンボーディング ----------------------------------
+    const registry = data.tenantRegistry;
+    this.onboarding = new Onboarding(this, "Onboarding", {
+      stage: props.stage,
+      tenantRegistry: registry,
+      poolTable: data.poolTable,
+      platformKey: data.platformKey,
+      poolKey: data.poolKey,
+      userPool: this.userPool,
+    });
+
+    this.deletionRole = functionRole("DeletionFunctionRole", "Reservo tenant deletion. Deletes one tenant's items, API key and users.");
+    const deletionFn = new NodejsFunction(this, "DeletionFunction", {
+      ...nodeDefaults,
+      entry: fromRoot("services/admin/src/deletion-entry.ts"),
+      handler: "deletionHandler",
+      role: this.deletionRole,
+      timeout: Duration.minutes(15),
+      // 失敗したら failed にして、運営者が削除をやり直す。自動の再試行はしない
+      retryAttempts: 0,
+      environment: {
+        TENANT_REGISTRY_TABLE: registry.tableName,
+        POOL_TABLE: data.poolTable.tableName,
+        USER_POOL_ID: this.userPool.userPoolId,
+      },
+      logGroup: new logs.LogGroup(this, "DeletionLogs", { retention: logs.RetentionDays.ONE_MONTH }),
+    });
+    this.deletionRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: "UpdateTenantRegistry",
+        actions: ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"],
+        resources: [registry.tableArn],
+      }),
+    );
+    this.deletionRole.addToPolicy(
+      new iam.PolicyStatement({
+        // テナントのアイテムの列挙と削除。どのテナントかは実行時に決まるので、キーの条件は付けられない
+        sid: "DeleteTenantItemsInPool",
+        actions: ["dynamodb:Scan", "dynamodb:BatchWriteItem"],
+        resources: [data.poolTable.tableArn],
+      }),
+    );
+    this.deletionRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: "DeleteTenantApiKey",
+        actions: ["apigateway:DELETE"],
+        resources: [`arn:aws:apigateway:${this.region}::/apikeys/*`],
+      }),
+    );
+    this.deletionRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: "DeleteTenantUsers",
+        actions: ["cognito-idp:ListUsers", "cognito-idp:AdminDeleteUser"],
+        resources: [this.userPool.userPoolArn],
+      }),
+    );
+    data.platformKey.grantEncryptDecrypt(this.deletionRole);
+    data.poolKey.grantEncryptDecrypt(this.deletionRole);
+
+    this.adminApiRole = functionRole("AdminApiFunctionRole", "Reservo admin API function. Reads and writes the tenant registry only.");
+    const adminApiFn = new NodejsFunction(this, "AdminApiFunction", {
+      ...nodeDefaults,
+      entry: fromRoot("services/admin/src/admin-entry.ts"),
+      handler: "adminApiHandler",
+      role: this.adminApiRole,
+      environment: {
+        TENANT_REGISTRY_TABLE: registry.tableName,
+        USAGE_PLAN_NAMES: JSON.stringify(
+          Object.fromEntries(Object.keys(PLAN_LIMITS).map((plan) => [plan, usagePlanName(props.stage, plan)])),
+        ),
+        ONBOARDING_STATE_MACHINE_ARN: this.onboarding.stateMachine.stateMachineArn,
+        DELETION_FUNCTION_NAME: deletionFn.functionName,
+      },
+      logGroup: new logs.LogGroup(this, "AdminApiLogs", { retention: logs.RetentionDays.ONE_MONTH }),
+    });
+    this.adminApiRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: "ReadWriteTenantRegistry",
+        actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:Scan"],
+        resources: [registry.tableArn, `${registry.tableArn}/index/BySlug`],
+      }),
+    );
+    this.adminApiRole.addToPolicy(
+      new iam.PolicyStatement({
+        // 使用量プランのIDは実行時に名前から引く。付け替えるのはAPIキーの紐付けだけ
+        sid: "MoveApiKeyBetweenUsagePlans",
+        actions: ["apigateway:GET", "apigateway:POST", "apigateway:DELETE"],
+        resources: [
+          `arn:aws:apigateway:${this.region}::/usageplans`,
+          `arn:aws:apigateway:${this.region}::/usageplans/*/keys`,
+          `arn:aws:apigateway:${this.region}::/usageplans/*/keys/*`,
+        ],
+      }),
+    );
+    data.platformKey.grantEncryptDecrypt(this.adminApiRole);
+    this.onboarding.stateMachine.grantStartExecution(this.adminApiRole);
+    deletionFn.grantInvoke(this.adminApiRole);
+
+    const adminIntegration = new apigateway.LambdaIntegration(adminApiFn, { scopePermissionToMethod: false });
+    for (const route of ADMIN_API_ROUTES) {
+      this.api.root.resourceForPath(route.path).addMethod(route.method, adminIntegration, {
+        // 運営者のIAM認証情報で署名したリクエストだけを通す。テナントのトークンやAPIキーでは呼べない
+        authorizationType: apigateway.AuthorizationType.IAM,
+        operationName: route.operationId,
+      });
+    }
+    this.adminInvokePolicy = new iam.ManagedPolicy(this, "AdminInvokePolicy", {
+      managedPolicyName: `reservo-${props.stage}-admin-api-invoke`,
+      description: "Allows a platform operator to call the Reservo admin API (/admin).",
+      statements: [
+        new iam.PolicyStatement({
+          actions: ["execute-api:Invoke"],
+          resources: [this.api.arnForExecuteApi("*", "/admin/*", props.stage)],
+        }),
+      ],
+    });
 
     // API Gateway が返すエラーも problem+json に揃える
     const problemResponse = (type: apigateway.ResponseType, status: string, problem: string, title: string) =>
@@ -291,6 +442,9 @@ export class ApiStack extends Stack {
     problemResponse(apigateway.ResponseType.ACCESS_DENIED, "403", "forbidden", "この操作を行う権限がありません");
     problemResponse(apigateway.ResponseType.THROTTLED, "429", "rate-limited", "リクエストが多すぎます");
     problemResponse(apigateway.ResponseType.QUOTA_EXCEEDED, "429", "rate-limited", "今月の利用上限に達しました");
+    // 管理APIの署名が無い、または誤っているとき
+    problemResponse(apigateway.ResponseType.MISSING_AUTHENTICATION_TOKEN, "403", "forbidden", "この操作を行う権限がありません");
+    problemResponse(apigateway.ResponseType.INVALID_SIGNATURE, "403", "forbidden", "この操作を行う権限がありません");
 
     // スクリプト（テスト用テナントの作成など）が参照する値
     const output = (id: string, value: string) => new CfnOutput(this, id, { value });
@@ -299,5 +453,6 @@ export class ApiStack extends Stack {
     output("UserPoolClientId", this.userPoolClient.userPoolClientId);
     output("TenantScopedRoleArn", this.tenantScopedRole.role.roleArn);
     output("StandardUsagePlanId", usagePlanIds.standard ?? "");
+    output("AdminInvokePolicyArn", this.adminInvokePolicy.managedPolicyArn);
   }
 }

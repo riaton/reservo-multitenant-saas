@@ -87,6 +87,20 @@ describe.skipIf(!apiConfigured)("API：テナントAのトークンではテナ�
     expect(body.type).toBe("https://docs.reservo.app/problems/not-found");
   });
 
+  it.each([
+    ["GET", "/admin/tenants"],
+    ["POST", "/admin/tenants"],
+    ["DELETE", `/admin/tenants/${api.tenantB ?? ""}`],
+  ])("管理API：店舗管理者のトークンでは %s %s を呼べない（403）", async (method, path) => {
+    const { status } = await call(path, { method, token: api.tokenA, ...(method === "POST" ? { body: {} } : {}) });
+    expect(status).toBe(403);
+  });
+
+  it("管理API：署名が無ければ 403", async () => {
+    const { status } = await call("/admin/tenants");
+    expect(status).toBe(403);
+  });
+
   it("公開API：存在しない店舗のslugは 404", async () => {
     const { status, body } = await call(`/public/no-such-shop-${Date.now()}`);
     expect(status).toBe(404);

@@ -20,8 +20,8 @@ export const TENANT_ROW_ACTIONS = [
 export interface TenantScopedRoleProps {
   /** 固定のロール名。否定テスト用ロールなど、別スタックからARNを組み立てて参照するため */
   readonly roleName: string;
-  /** このロールを引き受けてよい業務Lambdaの実行ロール */
-  readonly assumedBy: iam.IRole;
+  /** このロールを引き受けてよい業務Lambdaの実行ロール（テナントAPI、公開API） */
+  readonly assumedBy: readonly [iam.IRole, ...iam.IRole[]];
   readonly poolTable: dynamodb.ITable;
   readonly usageLedger: dynamodb.ITable;
   readonly poolKey: kms.IKey;
@@ -62,7 +62,7 @@ export class TenantScopedRole extends Construct {
       description: "Reservo: access only the rows of the tenant in the tenant_id session tag (ABAC).",
       maxSessionDuration: Duration.hours(1),
       // tenant_id タグ（空でない）を必ず付けさせ、それ以外のタグは付けさせない
-      assumedBy: new iam.ArnPrincipal(props.assumedBy.roleArn).withSessionTags().withConditions(trustConditions),
+      assumedBy: new iam.ArnPrincipal(props.assumedBy[0].roleArn).withSessionTags().withConditions(trustConditions),
       inlinePolicies: {
         TenantScope: new iam.PolicyDocument({
           statements: [
@@ -99,6 +99,18 @@ export class TenantScopedRole extends Construct {
         }),
       },
     });
+
+    // 2つ目以降の業務Lambdaのロールにも、同じ条件で引き受けを許可する
+    for (const [i, role] of props.assumedBy.slice(1).entries()) {
+      this.role.assumeRolePolicy?.addStatements(
+        new iam.PolicyStatement({
+          sid: `BusinessFunction${i + 2}`,
+          principals: [new iam.ArnPrincipal(role.roleArn)],
+          actions: ["sts:AssumeRole", "sts:TagSession"],
+          conditions: trustConditions,
+        }),
+      );
+    }
 
     if (props.isolationTestRoleArn) {
       this.role.assumeRolePolicy?.addStatements(

@@ -8,7 +8,8 @@
 | `docs/` | 設計書、用語集、ADR |
 | `infra/` | AWS CDK（スタックとIAMの検証テスト） |
 | `services/authorizer/` | Lambdaオーソライザー |
-| `services/api/` | 業務Lambda |
+| `services/api/` | 業務Lambda（テナントAPI、公開API） |
+| `services/admin/` | 管理APIとテナント削除のLambda、運営者用のコマンド（`cli/`） |
 | `packages/tenant-context/` | テナントに絞った認証情報とDynamoDBクライアントを渡すミドルウェア |
 | `packages/api-types/` | OpenAPIから生成した型 |
 | `tests/isolation/` | 越境アクセスの否定テスト |
@@ -32,6 +33,21 @@ pnpm run test:isolation       # 越境アクセスの否定テスト（AWSが必
 python3 scripts/add_roles.py api/openapi.yaml      # x-reservo-roles から権限の説明と一覧を生成し直す
 python3 scripts/add_examples.py api/openapi.yaml   # 例の値を入れ直す
 ```
+
+## テナントの作成と管理（管理API）
+
+管理APIはIAM認証です。呼ぶ人のIAMユーザーかロールに、`Reservo-dev-Api` の出力 `AdminInvokePolicyArn` のポリシーを付けてから、手元の認証情報で実行します。
+
+```bash
+pnpm admin create --slug salon-a --name ヘアサロンA --plan standard --email owner@example.com --manager 山田花子
+pnpm admin wait <tenantId>      # provisioning → active（失敗したら failed と理由）
+pnpm admin list
+pnpm admin suspend <tenantId>   # resume で再開。反映は最大5分遅れる
+pnpm admin plan <tenantId> free
+pnpm admin delete <tenantId>
+```
+
+店舗管理者には Cognito から仮パスワード付きの招待メールが届きます（Cognito の既定の送信元は1日50通まで）。
 
 業務コード（`services/api/src`）でDynamoDBのクライアントを直接作ると、ESLintでエラーになります。クライアントは `@reservo/tenant-context` から受け取ります。
 

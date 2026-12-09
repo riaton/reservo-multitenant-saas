@@ -7,7 +7,8 @@ import { parse } from "yaml";
 import { LogMailer } from "../../services/api/src/lib/mailer.js";
 import { publicApiRoutes } from "../../services/api/src/public/routes.js";
 import { tenantApiRoutes } from "../../services/api/src/routes.js";
-import { ApiStack, PUBLIC_API_ROUTES, TENANT_API_ROUTES } from "../lib/api-stack.js";
+import { createAdminRoutes } from "../../services/admin/src/handlers.js";
+import { ADMIN_API_ROUTES, ApiStack, PUBLIC_API_ROUTES, TENANT_API_ROUTES } from "../lib/api-stack.js";
 import { DataStack } from "../lib/data-stack.js";
 
 const spec = parse(readFileSync(fileURLToPath(new URL("../../api/openapi.yaml", import.meta.url)), "utf8")) as {
@@ -50,7 +51,7 @@ describe("テナントAPIと公開APIの経路", () => {
       expect(m.Properties).toMatchObject({ AuthorizationType: "CUSTOM", ApiKeyRequired: true });
     }
 
-    for (const fn of ["TenantApiFunction", "PublicApiFunction"]) {
+    for (const fn of ["TenantApiFunction", "PublicApiFunction", "AdminApiFunction"]) {
       const permissions = Object.values(template.findResources("AWS::Lambda::Permission")).filter((p) =>
         JSON.stringify(p).includes(fn),
       );
@@ -61,4 +62,21 @@ describe("テナントAPIと公開APIの経路", () => {
     template.hasResourceProperties("AWS::ApiGateway::ApiKey", { Value: "reservo-test-unknown-shop-bucket" });
     template.resourceCountIs("AWS::ApiGateway::UsagePlanKey", 1);
   });
+});
+
+describe("管理APIの経路", () => {
+  it("API Gateway に登録する経路と、Lambdaの実装の経路が一致する", () => {
+    const registered = ADMIN_API_ROUTES.map((r) => `${r.method} ${r.path}`).sort();
+    const implemented = createAdminRoutes({} as never)
+      .map((r) => `${r.method} ${r.resource}`)
+      .sort();
+    expect(registered).toEqual(implemented);
+  });
+
+  it.each(ADMIN_API_ROUTES.map((r) => [`${r.method} ${r.path}`, r] as const))(
+    "%s の operationId が仕様と一致する",
+    (_, route) => {
+      expect(spec.paths[route.path]?.[route.method.toLowerCase()]?.operationId).toBe(route.operationId);
+    },
+  );
 });

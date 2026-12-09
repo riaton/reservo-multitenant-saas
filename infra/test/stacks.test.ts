@@ -3,6 +3,7 @@ import { Match, Template } from "aws-cdk-lib/assertions";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ApiStack } from "../lib/api-stack.js";
 import { DataStack } from "../lib/data-stack.js";
+import { PROFILE_LEADING_KEY } from "../lib/onboarding.js";
 import { TENANT_TAG } from "../lib/tenant-scoped-role.js";
 
 /**
@@ -14,6 +15,7 @@ interface Statement {
   Sid?: string;
   Effect: string;
   Action: string | string[];
+  Resource?: unknown;
   Condition?: Record<string, Record<string, unknown>>;
 }
 type Resources = Record<string, { Type: string; Properties: Record<string, unknown> }>;
@@ -31,9 +33,9 @@ function tenantScopedStatements(): Statement[] {
   return policies.flatMap((p) => p.PolicyDocument.Statement);
 }
 
-function businessRoleStatements(): Statement[] {
-  const roleId = apiStack.getLogicalId(apiStack.businessRole.node.defaultChild as never);
-  const policies = api.findResources("AWS::IAM::Policy") as Resources;
+function roleStatements(template: Template, stack: ApiStack, role: ApiStack["businessRole"]): Statement[] {
+  const roleId = stack.getLogicalId(role.node.defaultChild as never);
+  const policies = template.findResources("AWS::IAM::Policy") as Resources;
   return Object.values(policies)
     .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
     .flatMap((p) => (p.Properties.PolicyDocument as { Statement: Statement[] }).Statement);
@@ -76,52 +78,56 @@ describe("TenantScopedRole（ABAC）", () => {
     expect(own?.Condition?.StringEquals?.["aws:ResourceTag/tenant_id"]).toBe(TENANT_TAG);
   });
 
-  it("引き受けられるのは業務Lambdaのロールだけで、空でない tenant_id タグが必須", () => {
-    const businessRoleId = apiStack.getLogicalId(apiStack.businessRole.node.defaultChild as never);
-    api.hasResourceProperties("AWS::IAM::Role", {
-      AssumeRolePolicyDocument: {
-        Statement: [
-          Match.objectLike({
-            Action: ["sts:AssumeRole", "sts:TagSession"],
-            Principal: { AWS: { "Fn::GetAtt": [businessRoleId, "Arn"] } },
-            Condition: {
-              StringLike: { "aws:RequestTag/tenant_id": "?*" },
-              "ForAllValues:StringEquals": { "aws:TagKeys": ["tenant_id"] },
-            },
-          }),
-        ],
-      },
-      MaxSessionDuration: 3600,
-    });
+  it("引き受けられるのは業務Lambda（テナントAPIと公開API）のロールだけで、空でない tenant_id タグが必須", () => {
+    const condition = {
+      StringLike: { "aws:RequestTag/tenant_id": "?*" },
+      "ForAllValues:StringEquals": { "aws:TagKeys": ["tenant_id"] },
+    };
+    const principals = [apiStack.businessRole, apiStack.publicApiRole].map((r) => ({
+      AWS: { "Fn::GetAtt": [apiStack.getLogicalId(r.node.defaultChild as never), "Arn"] },
+    }));
+    const roles = api.findResources("AWS::IAM::Role") as Resources;
+    const logicalId = apiStack.getLogicalId(apiStack.tenantScopedRole.role.node.defaultChild as never);
+    const trust = (roles[logicalId]?.Properties.AssumeRolePolicyDocument as { Statement: Statement[] }).Statement as unknown as {
+      Action: string[];
+      Principal: unknown;
+      Condition: unknown;
+    }[];
+
+    expect(trust).toHaveLength(2);
+    expect(trust.map((t) => t.Principal)).toEqual(principals);
+    for (const t of trust) {
+      expect(t.Action).toEqual(["sts:AssumeRole", "sts:TagSession"]);
+      expect(t.Condition).toEqual(condition);
+    }
+    expect(roles[logicalId]?.Properties.MaxSessionDuration).toBe(3600);
   });
 });
 
 describe("業務Lambdaの実行ロール", () => {
-  it("DynamoDBとKMSの権限を一切持たない", () => {
-    const actions = businessRoleStatements().flatMap(actionsOf);
-    expect(actions.filter((a) => a.startsWith("dynamodb:") || a.startsWith("kms:"))).toEqual([]);
-  });
-
-  it("できるのは TenantScopedRole の引き受けだけ", () => {
-    expect(businessRoleStatements().flatMap(actionsOf).sort()).toEqual(["sts:AssumeRole", "sts:TagSession"]);
+  it.each([
+    ["テナントAPI", () => apiStack.businessRole],
+    ["公開API", () => apiStack.publicApiRole],
+  ])("%sのロールは、DynamoDBとKMSの権限を一切持たず、TenantScopedRole の引き受けしかできない", (_, role) => {
+    const actions = roleStatements(api, apiStack, role()).flatMap(actionsOf);
+    expect(actions.sort()).toEqual(["sts:AssumeRole", "sts:TagSession"]);
   });
 });
 
 describe("メール送信（-c mailFrom）", () => {
-  it("SESを使う場合も、送信元アドレスを固定した ses:SendEmail だけが加わる", () => {
+  it("SESを使う場合、公開APIのロールにだけ、送信元アドレスを固定した ses:SendEmail が加わる", () => {
     const app = new App({ context: { "aws:cdk:bundling-stacks": [], mailFrom: "noreply@reservo.example" } });
     const env = { region: "ap-northeast-1" };
     const dataStack = new DataStack(app, "Data", { env, stage: "test" });
     const stack = new ApiStack(app, "Api", { env, stage: "test", data: dataStack });
     const template = Template.fromStack(stack);
-    const roleId = stack.getLogicalId(stack.businessRole.node.defaultChild as never);
-    const statements = Object.values(template.findResources("AWS::IAM::Policy") as Resources)
-      .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
-      .flatMap((p) => (p.Properties.PolicyDocument as { Statement: Statement[] }).Statement);
+    const publicStatements = roleStatements(template, stack, stack.publicApiRole);
 
-    expect(statements.flatMap(actionsOf).sort()).toEqual(["ses:SendEmail", "sts:AssumeRole", "sts:TagSession"]);
-    const ses = statements.find((s) => actionsOf(s).includes("ses:SendEmail"));
+    expect(publicStatements.flatMap(actionsOf).sort()).toEqual(["ses:SendEmail", "sts:AssumeRole", "sts:TagSession"]);
+    const ses = publicStatements.find((s) => actionsOf(s).includes("ses:SendEmail"));
     expect(ses?.Condition).toEqual({ StringEquals: { "ses:FromAddress": "noreply@reservo.example" } });
+    // メールを送らないテナントAPIのロールには付かない
+    expect(roleStatements(template, stack, stack.businessRole).flatMap(actionsOf)).not.toContain("ses:SendEmail");
   });
 });
 
@@ -133,6 +139,69 @@ describe("オーソライザーのロール", () => {
       (p.Properties.PolicyDocument as { Statement: Statement[] }).Statement.flatMap(actionsOf),
     );
     expect(actions.filter((a) => a.startsWith("dynamodb:")).sort()).toEqual(["dynamodb:GetItem", "dynamodb:Query"]);
+  });
+});
+
+
+describe("管理APIとオンボーディング", () => {
+  const poolTableRef = () => JSON.stringify(Object.keys(data.findResources("AWS::DynamoDB::Table")).filter((id) => id.startsWith("PoolTenantData")));
+  const touchesPool = (s: Statement) => JSON.stringify(s.Resource ?? "").includes("PoolTenantData");
+
+  it("管理APIのロールは、テナントの業務データ（プールのテーブル）に触れない", () => {
+    expect(poolTableRef()).toContain("PoolTenantData");
+    const statements = roleStatements(api, apiStack, apiStack.adminApiRole);
+    expect(statements.length).toBeGreaterThan(0);
+    expect(statements.filter(touchesPool)).toEqual([]);
+    expect(statements.flatMap(actionsOf)).not.toContain("sts:AssumeRole");
+  });
+
+  it("オンボーディングは、プールのテーブルにプロフィールのアイテムしか書けない", () => {
+    const roleId = apiStack.getLogicalId(apiStack.onboarding.stateMachine.role.node.defaultChild as never);
+    const policies = api.findResources("AWS::IAM::Policy") as Resources;
+    const statements = Object.values(policies)
+      .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
+      .flatMap((p) => (p.Properties.PolicyDocument as { Statement: Statement[] }).Statement);
+
+    const poolAllows = statements.filter((s) => s.Effect === "Allow" && touchesPool(s));
+    expect(poolAllows.flatMap(actionsOf)).toEqual(["dynamodb:PutItem"]);
+    const deny = statements.find((s) => s.Sid === "OnlyTenantProfileInPool");
+    expect(deny).toMatchObject({
+      Effect: "Deny",
+      Action: "dynamodb:*",
+      Condition: { "ForAnyValue:StringNotLike": { "dynamodb:LeadingKeys": [PROFILE_LEADING_KEY] } },
+    });
+  });
+
+  it("管理APIのメソッドはIAM認証で、APIキーもオーソライザーも使わない", () => {
+    const methods = Object.values(api.findResources("AWS::ApiGateway::Method")) as {
+      Properties: { OperationName?: string; AuthorizationType: string; ApiKeyRequired?: boolean };
+    }[];
+    const admin = methods.filter((m) => m.Properties.OperationName?.startsWith("admin"));
+    expect(admin).toHaveLength(5);
+    for (const m of admin) {
+      expect(m.Properties.AuthorizationType).toBe("AWS_IAM");
+      expect(m.Properties.ApiKeyRequired).toBeFalsy();
+    }
+  });
+
+  it("運営者に付けるポリシーは /admin の呼び出しだけを許可する", () => {
+    api.hasResourceProperties("AWS::IAM::ManagedPolicy", {
+      ManagedPolicyName: "reservo-test-admin-api-invoke",
+      PolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Action: "execute-api:Invoke",
+            Resource: Match.objectLike({ "Fn::Join": Match.arrayWith([Match.arrayWith(["/test/*/admin/*"])]) }),
+          }),
+        ],
+      },
+    });
+  });
+
+  it("オンボーディングのログには、メールアドレスやAPIキーの値を出さない", () => {
+    api.hasResourceProperties("AWS::StepFunctions::StateMachine", {
+      LoggingConfiguration: Match.objectLike({ IncludeExecutionData: false }),
+    });
   });
 });
 

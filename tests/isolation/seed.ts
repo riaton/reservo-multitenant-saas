@@ -101,6 +101,7 @@ async function ensureTenant(slug: string, name: string, usagePlanId: string): Pr
           isolation: "pool",
           status: "active",
           timezone: "Asia/Tokyo",
+          apiKeyId: apiKey.id,
           apiKeyValue: apiKey.value,
           purpose: "isolation-test",
           version: 1,
@@ -113,6 +114,9 @@ async function ensureTenant(slug: string, name: string, usagePlanId: string): Pr
     log(`テナント ${slug} を作成（${tenantId}）`);
   }
 
+  // slug のロック（管理APIが同じ slug のテナントを作らないようにする）。毎回書き直してよい
+  await db.send(new PutCommand({ TableName: REGISTRY_TABLE, Item: { PK: `SLUG#${slug}`, SK: "META", tenantId } }));
+
   // テナントの設定（AP1）。毎回書き直してよい
   await db.send(
     new PutCommand({
@@ -120,6 +124,7 @@ async function ensureTenant(slug: string, name: string, usagePlanId: string): Pr
       Item: {
         PK: `${tenantId}#TENANT`,
         SK: "PROFILE",
+        tenantId,
         slug,
         name,
         plan: "standard",

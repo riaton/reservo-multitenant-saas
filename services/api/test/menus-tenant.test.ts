@@ -17,12 +17,13 @@ const conditionFailed = (item?: Record<string, unknown>) =>
 
 describe("テナントの設定", () => {
   it("GET は {tenantId}#TENANT / PROFILE を読み、内部のキーを返さない", async () => {
-    ddb.on(GetCommand).resolves({ Item: { PK: `${TENANT_A}#TENANT`, SK: "PROFILE", name: "A", version: 3 } });
+    ddb.on(GetCommand).resolves({ Item: { PK: `${TENANT_A}#TENANT`, SK: "PROFILE", name: "A", plan: "free", version: 3 } });
     const result = await getTenant(event(), scope("staff"), context);
 
     expect(ddb.commandCalls(GetCommand)[0]?.args[0].input.Key).toEqual({ PK: `${TENANT_A}#TENANT`, SK: "PROFILE" });
     expect(result.headers?.etag).toBe('"v3"');
-    expect(parse(result)).toEqual({ tenantId: TENANT_A, name: "A", version: 3 });
+    // プランは台帳（オーソライザーの context）の値を返す。設定のアイテムに残る古い値は使わない
+    expect(parse(result)).toEqual({ tenantId: TENANT_A, name: "A", plan: "standard", version: 3 });
   });
 
   it("PATCH は If-Match が無ければ 428", async () => {
