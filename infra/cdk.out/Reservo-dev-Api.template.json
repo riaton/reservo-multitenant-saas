@@ -761,8 +761,21 @@
       "LEDGER_TABLE": {
        "Fn::ImportValue": "Reservo-dev-Data:ExportsOutputRefUsageLedgerF0DE0EEBEC4F019D"
       },
-      "PUBLIC_WEB_BASE_URL": "https://reservo.app",
-      "MAIL_MODE": "log"
+      "MAIL_MODE": "log",
+      "PUBLIC_WEB_BASE_URL": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::GetAtt": [
+           "WebDistributionCF3E234B",
+           "DomainName"
+          ]
+         }
+        ]
+       ]
+      }
      }
     },
     "Handler": "index.publicApiHandler",
@@ -3326,6 +3339,474 @@
     "aws:cdk:path": "Reservo-dev-Api/PublicAuthorizer/Resource"
    }
   },
+  "WebBucketE51352C0": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "BucketEncryption": {
+     "ServerSideEncryptionConfiguration": [
+      {
+       "ServerSideEncryptionByDefault": {
+        "SSEAlgorithm": "AES256"
+       }
+      }
+     ]
+    },
+    "PublicAccessBlockConfiguration": {
+     "BlockPublicAcls": true,
+     "BlockPublicPolicy": true,
+     "IgnorePublicAcls": true,
+     "RestrictPublicBuckets": true
+    },
+    "Tags": [
+     {
+      "Key": "aws-cdk:auto-delete-objects",
+      "Value": "true"
+     },
+     {
+      "Key": "aws-cdk:cr-owned:4333f5c7",
+      "Value": "true"
+     },
+     {
+      "Key": "aws-cdk:cr-owned:8db04e8e",
+      "Value": "true"
+     },
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Web/Bucket/Resource"
+   }
+  },
+  "WebBucketPolicy86AC1D44": {
+   "Type": "AWS::S3::BucketPolicy",
+   "Properties": {
+    "Bucket": {
+     "Ref": "WebBucketE51352C0"
+    },
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "s3:*",
+       "Condition": {
+        "Bool": {
+         "aws:SecureTransport": "false"
+        }
+       },
+       "Effect": "Deny",
+       "Principal": {
+        "AWS": "*"
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "WebBucketE51352C0",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "WebBucketE51352C0",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": [
+        "s3:DeleteObject*",
+        "s3:GetBucket*",
+        "s3:List*",
+        "s3:PutBucketPolicy"
+       ],
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::GetAtt": [
+          "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+          "Arn"
+         ]
+        }
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "WebBucketE51352C0",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "WebBucketE51352C0",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": "s3:GetObject",
+       "Condition": {
+        "StringEquals": {
+         "AWS:SourceArn": {
+          "Fn::Join": [
+           "",
+           [
+            "arn:",
+            {
+             "Ref": "AWS::Partition"
+            },
+            ":cloudfront::",
+            {
+             "Ref": "AWS::AccountId"
+            },
+            ":distribution/",
+            {
+             "Ref": "WebDistributionCF3E234B"
+            }
+           ]
+          ]
+         }
+        }
+       },
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "cloudfront.amazonaws.com"
+       },
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          {
+           "Fn::GetAtt": [
+            "WebBucketE51352C0",
+            "Arn"
+           ]
+          },
+          "/*"
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Web/Bucket/Policy/Resource"
+   }
+  },
+  "WebBucketAutoDeleteObjectsCustomResource7321A185": {
+   "Type": "Custom::S3AutoDeleteObjects",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F",
+      "Arn"
+     ]
+    },
+    "BucketName": {
+     "Ref": "WebBucketE51352C0"
+    }
+   },
+   "DependsOn": [
+    "WebBucketPolicy86AC1D44"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Web/Bucket/AutoDeleteObjectsCustomResource/Default"
+   }
+  },
+  "WebSpaRewrite20AF4A9D": {
+   "Type": "AWS::CloudFront::Function",
+   "Properties": {
+    "AutoPublish": true,
+    "FunctionCode": "function handler(event) {\n  var request = event.request;\n  if (!/\\.[a-zA-Z0-9]+$/.test(request.uri)) request.uri = '/index.html';\n  return request;\n}",
+    "FunctionConfig": {
+     "Comment": "Rewrite extensionless paths to /index.html",
+     "Runtime": "cloudfront-js-2.0"
+    },
+    "Name": "ap-northeast-1ReservodevApiWebSpaRewriteBECD12B2",
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Web/SpaRewrite/Resource"
+   }
+  },
+  "WebSecurityHeaders01E46A62": {
+   "Type": "AWS::CloudFront::ResponseHeadersPolicy",
+   "Properties": {
+    "ResponseHeadersPolicyConfig": {
+     "Comment": "Reservo security headers",
+     "Name": "ReservodevApiWebSecurityHeaders9770B123",
+     "SecurityHeadersConfig": {
+      "ContentSecurityPolicy": {
+       "ContentSecurityPolicy": "default-src 'self'; connect-src 'self' https://cognito-idp.ap-northeast-1.amazonaws.com; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+       "Override": true
+      },
+      "ContentTypeOptions": {
+       "Override": true
+      },
+      "FrameOptions": {
+       "FrameOption": "DENY",
+       "Override": true
+      },
+      "ReferrerPolicy": {
+       "Override": true,
+       "ReferrerPolicy": "no-referrer"
+      },
+      "StrictTransportSecurity": {
+       "AccessControlMaxAgeSec": 31536000,
+       "IncludeSubdomains": true,
+       "Override": true
+      }
+     }
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Web/SecurityHeaders/Resource"
+   }
+  },
+  "WebDistributionOrigin1S3OriginAccessControl4C02D402": {
+   "Type": "AWS::CloudFront::OriginAccessControl",
+   "Properties": {
+    "OriginAccessControlConfig": {
+     "Name": "ReservodevApiWebDistributionOrigin1S3OriginAccessControl5D974791",
+     "OriginAccessControlOriginType": "s3",
+     "SigningBehavior": "always",
+     "SigningProtocol": "sigv4"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Web/Distribution/Origin1/S3OriginAccessControl/Resource"
+   }
+  },
+  "WebDistributionCF3E234B": {
+   "Type": "AWS::CloudFront::Distribution",
+   "Properties": {
+    "DistributionConfig": {
+     "CacheBehaviors": [
+      {
+       "AllowedMethods": [
+        "GET",
+        "HEAD",
+        "OPTIONS",
+        "PUT",
+        "PATCH",
+        "POST",
+        "DELETE"
+       ],
+       "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+       "Compress": true,
+       "OriginRequestPolicyId": "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+       "PathPattern": "/v1/*",
+       "ResponseHeadersPolicyId": {
+        "Ref": "WebSecurityHeaders01E46A62"
+       },
+       "TargetOriginId": "ReservodevApiWebDistributionOrigin22E5BEF5E",
+       "ViewerProtocolPolicy": "https-only"
+      },
+      {
+       "AllowedMethods": [
+        "GET",
+        "HEAD",
+        "OPTIONS",
+        "PUT",
+        "PATCH",
+        "POST",
+        "DELETE"
+       ],
+       "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+       "Compress": true,
+       "OriginRequestPolicyId": "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+       "PathPattern": "/public/*",
+       "ResponseHeadersPolicyId": {
+        "Ref": "WebSecurityHeaders01E46A62"
+       },
+       "TargetOriginId": "ReservodevApiWebDistributionOrigin22E5BEF5E",
+       "ViewerProtocolPolicy": "https-only"
+      }
+     ],
+     "Comment": "Reservo dev",
+     "DefaultCacheBehavior": {
+      "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+      "Compress": true,
+      "FunctionAssociations": [
+       {
+        "EventType": "viewer-request",
+        "FunctionARN": {
+         "Fn::GetAtt": [
+          "WebSpaRewrite20AF4A9D",
+          "FunctionARN"
+         ]
+        }
+       }
+      ],
+      "ResponseHeadersPolicyId": {
+       "Ref": "WebSecurityHeaders01E46A62"
+      },
+      "TargetOriginId": "ReservodevApiWebDistributionOrigin145BFDA83",
+      "ViewerProtocolPolicy": "redirect-to-https"
+     },
+     "DefaultRootObject": "index.html",
+     "Enabled": true,
+     "HttpVersion": "http2and3",
+     "IPV6Enabled": true,
+     "Origins": [
+      {
+       "DomainName": {
+        "Fn::GetAtt": [
+         "WebBucketE51352C0",
+         "RegionalDomainName"
+        ]
+       },
+       "Id": "ReservodevApiWebDistributionOrigin145BFDA83",
+       "OriginAccessControlId": {
+        "Fn::GetAtt": [
+         "WebDistributionOrigin1S3OriginAccessControl4C02D402",
+         "Id"
+        ]
+       },
+       "S3OriginConfig": {
+        "OriginAccessIdentity": ""
+       }
+      },
+      {
+       "CustomOriginConfig": {
+        "OriginProtocolPolicy": "https-only",
+        "OriginSSLProtocols": [
+         "TLSv1.2"
+        ]
+       },
+       "DomainName": {
+        "Fn::Join": [
+         "",
+         [
+          {
+           "Ref": "ApiF70053CD"
+          },
+          ".execute-api.ap-northeast-1.amazonaws.com"
+         ]
+        ]
+       },
+       "Id": "ReservodevApiWebDistributionOrigin22E5BEF5E",
+       "OriginPath": "/dev"
+      }
+     ],
+     "PriceClass": "PriceClass_200"
+    },
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Web/Distribution/Resource"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ]
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Custom::S3AutoDeleteObjectsCustomResourceProvider/Role"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
+     "S3Key": "6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d.zip"
+    },
+    "Timeout": 900,
+    "MemorySize": 128,
+    "Handler": "index.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Description": {
+     "Fn::Join": [
+      "",
+      [
+       "Lambda function for auto-deleting objects in ",
+       {
+        "Ref": "WebBucketE51352C0"
+       },
+       " S3 bucket."
+      ]
+     ]
+    }
+   },
+   "DependsOn": [
+    "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Custom::S3AutoDeleteObjectsCustomResourceProvider/Handler",
+    "aws:asset:path": "asset.6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d",
+    "aws:asset:property": "Code"
+   }
+  },
   "UnknownShopApiKeyF779B787": {
    "Type": "AWS::ApiGateway::ApiKey",
    "Properties": {
@@ -4186,7 +4667,7 @@
   "CDKMetadata": {
    "Type": "AWS::CDK::Metadata",
    "Properties": {
-    "Analytics": "v2:deflate64:H4sIAAAAAAAA/21SwW7bMAz9lt4VbXBQbNfUXYuiyxY4yDlgZcZRIoueSSXwDP/7INlJum4nvvcoEuSjMp19+ao/38GZZ6Y8zpx90/1awBwVnHnbG6q8FdL9hrFdETmV7/wVX0DuLHp5nxqVQVmodV+Qw5hMcUXOmi7SCS3BQ4XlTf9LGJSjinX/narnlkITH1zwoBzUbyVsPZV4YP0jhafgjVjyiudbYEZhvYhB8Vw/BHNEeQDGqVT3+c5fK+JQ2NaWObJvJ/Ty4k90xJz8zlYx/484KGhsBYJn6HRfIMuisWnbG1wYQ8GLesTGUVdPXr1ja4EqWTSCAplCazANeiFTzxEvUfZUJrdGtGGocOXAj1f4H3nFTj2PgxbIDXlOPT9KBf4KcfQge2rtb2zTBje2aGzsFMWEBsWCzW7ykLcCfGTd5+Dc4sxrbE/WoHrsPNS0CvIiWE9s05QgGIUPPXT/BNapfE+xdB2MQSyjSYJLMHvrL15d+TCodOTon/XpUj+DNEEGFT+HPvCnU5bpbK7v7w5s7awNXmyNuhjjH9n3CJAIAwAA"
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/5VTTY/aMBD9LcvZuBWoatUbG7rbVUtBoD1VFTLOEAyOJ/WMoTTKf6/shI/d0kNP894b+8nz4YEcvP8g396pA/V1vutbs5L1gpXeCXWgZa2xcIZR1s8EfoZoRbZ2Z3wCmTXg+DrVKo0wqpT1HC3EZIoztEYfI+3QRDlVQH7RXwiNsFiQrL9i8egxVPHACTfCqnKVq6XDHLYkv6XwEJxmg07QcKmIgEmOYhA0lPV90Dvge0UgWhj9WvS97pXml3G9j73rbsQ20FCmFMn26CgwjsECw3S1Bc3Ua350fpcyrvl/eLcXFqwYSnDJ+lSnrLO1O5cXOwi+NESRfdqD4ye3xx1k6NamiPm/xEaoyhSK4aCOsp4D8agyaTQXONIag2MxhsrisewGe8UWrIo0zxbMgTB4DampJ9J5tngCvME8jbZFz6QKmFnl2pW5Rb7AUTy2D50DVegoeb6W5vAzxKcH3qA3v8GnCi5sVJnoFMWEGqEthnzt0bGsr3t5xifvz6By8HQZ6O3E2BB7swrp7mI49aYwsYdAlKFj336Zf8jXlxtBDNW6ewYtWdGOZJ0pa0cHWoDfGw1ifHSqxFngJ4ayY89Vrhii8MpD1g/KWJFtMF5dBK0BcpF2a6L0xrjTGM+8aUT6LHG0xqUlmgauAossEGN5c74vUzOPe5ODj/vQiPg15Zbe7AcDORjKd3dbMqbvg2NTgpy38Q8YC72IhgQAAA=="
    },
    "Metadata": {
     "aws:cdk:path": "Reservo-dev-Api/CDKMetadata/Default"
@@ -4214,6 +4695,27 @@
       "/"
      ]
     ]
+   }
+  },
+  "WebUrl": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Fn::GetAtt": [
+        "WebDistributionCF3E234B",
+        "DomainName"
+       ]
+      }
+     ]
+    ]
+   }
+  },
+  "PublicApiLogGroupName": {
+   "Value": {
+    "Ref": "PublicApiLogsB348C3AE"
    }
   },
   "ApiUrl": {
@@ -4264,6 +4766,49 @@
   "AdminInvokePolicyArn": {
    "Value": {
     "Ref": "AdminInvokePolicy30918186"
+   }
+  },
+  "ExportsOutputRefWebBucketE51352C0970943DD": {
+   "Value": {
+    "Ref": "WebBucketE51352C0"
+   },
+   "Export": {
+    "Name": "Reservo-dev-Api:ExportsOutputRefWebBucketE51352C0970943DD"
+   }
+  },
+  "ExportsOutputFnGetAttWebBucketE51352C0Arn57C8897A": {
+   "Value": {
+    "Fn::GetAtt": [
+     "WebBucketE51352C0",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "Reservo-dev-Api:ExportsOutputFnGetAttWebBucketE51352C0Arn57C8897A"
+   }
+  },
+  "ExportsOutputRefUserPool6BA7E5F296FD7236": {
+   "Value": {
+    "Ref": "UserPool6BA7E5F2"
+   },
+   "Export": {
+    "Name": "Reservo-dev-Api:ExportsOutputRefUserPool6BA7E5F296FD7236"
+   }
+  },
+  "ExportsOutputRefUserPoolWebClient4C9370B02E2C9FF9": {
+   "Value": {
+    "Ref": "UserPoolWebClient4C9370B0"
+   },
+   "Export": {
+    "Name": "Reservo-dev-Api:ExportsOutputRefUserPoolWebClient4C9370B02E2C9FF9"
+   }
+  },
+  "ExportsOutputRefWebDistributionCF3E234BBD71248B": {
+   "Value": {
+    "Ref": "WebDistributionCF3E234B"
+   },
+   "Export": {
+    "Name": "Reservo-dev-Api:ExportsOutputRefWebDistributionCF3E234BBD71248B"
    }
   }
  },

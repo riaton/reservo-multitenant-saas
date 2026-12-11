@@ -39,10 +39,12 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ap-northeast-1
 
+      - name: Build web
+        run: pnpm run web:build
       - name: CDK deploy
         working-directory: infra
         run: >
-          pnpm exec cdk deploy Reservo-dev-Data Reservo-dev-Api
+          pnpm exec cdk deploy Reservo-dev-Data Reservo-dev-Api Reservo-dev-Web
           --require-approval never
           -c stage=dev
           -c isolationTestRoleArn=${{ vars.AWS_ISOLATION_TEST_ROLE_ARN }}

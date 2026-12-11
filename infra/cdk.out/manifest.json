@@ -61,7 +61,7 @@
         "validateOnSynth": false,
         "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-deploy-role-649241307730-ap-northeast-1",
         "cloudFormationExecutionRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-cfn-exec-role-649241307730-ap-northeast-1",
-        "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-649241307730-ap-northeast-1/4bb2d1b2a87a3aacaf85aa2193771a62b85ee7fcebce19e1ed0ecf922291ab89.json",
+        "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-649241307730-ap-northeast-1/045a7c94167ebf2c28a84397488862319ded0ee213b2c17632c0c2761388a39c.json",
         "requiresBootstrapStackVersion": 6,
         "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version",
         "additionalDependencies": [
@@ -79,6 +79,46 @@
       ],
       "additionalMetadataFile": "Reservo-dev-Api.metadata.json",
       "displayName": "Reservo-dev-Api"
+    },
+    "Reservo-dev-Web.assets": {
+      "type": "cdk:asset-manifest",
+      "properties": {
+        "file": "Reservo-dev-Web.assets.json",
+        "requiresBootstrapStackVersion": 6,
+        "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version"
+      }
+    },
+    "Reservo-dev-Web": {
+      "type": "aws:cloudformation:stack",
+      "environment": "aws://649241307730/ap-northeast-1",
+      "properties": {
+        "templateFile": "Reservo-dev-Web.template.json",
+        "terminationProtection": false,
+        "tags": {
+          "project": "reservo",
+          "stage": "dev"
+        },
+        "validateOnSynth": false,
+        "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-deploy-role-649241307730-ap-northeast-1",
+        "cloudFormationExecutionRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-cfn-exec-role-649241307730-ap-northeast-1",
+        "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-649241307730-ap-northeast-1/d1be991fa11f3eb9db7c957be1206859dcbdb8969ab61e590c93071ef5257021.json",
+        "requiresBootstrapStackVersion": 6,
+        "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version",
+        "additionalDependencies": [
+          "Reservo-dev-Web.assets"
+        ],
+        "lookupRole": {
+          "arn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-lookup-role-649241307730-ap-northeast-1",
+          "requiresBootstrapStackVersion": 8,
+          "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version"
+        }
+      },
+      "dependencies": [
+        "Reservo-dev-Api",
+        "Reservo-dev-Web.assets"
+      ],
+      "additionalMetadataFile": "Reservo-dev-Web.metadata.json",
+      "displayName": "Reservo-dev-Web"
     },
     "Tree": {
       "type": "cdk:tree",

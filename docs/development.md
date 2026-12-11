@@ -7,6 +7,7 @@
 | `api/` | OpenAPI定義とlint設定 |
 | `docs/` | 設計書、用語集、ADR |
 | `infra/` | AWS CDK（スタックとIAMの検証テスト） |
+| `web/` | 店舗管理画面と予約ページ（React、Vite） |
 | `services/authorizer/` | Lambdaオーソライザー |
 | `services/api/` | 業務Lambda（テナントAPI、スタッフ管理、公開API） |
 | `services/admin/` | 管理APIとテナント削除のLambda、運営者用のコマンド（`cli/`） |
@@ -34,6 +35,37 @@ python3 scripts/add_roles.py api/openapi.yaml      # x-reservo-roles から権�
 python3 scripts/add_examples.py api/openapi.yaml   # 例の値を入れ直す
 ```
 
+## 画面（web/）
+
+| URL | 画面 | 使う人 |
+| --- | --- | --- |
+| `/login`、`/app` | 店舗管理画面（予約、予約枠、メニュー、スタッフ、店舗の設定） | 店舗管理者、スタッフ |
+| `/r/{slug}` | 予約ページ | 予約客 |
+| `/r/{slug}/{予約ID}/confirm#token=...` | 予約の確定（確認メールのリンク） | 予約客 |
+| `/r/{slug}/{予約ID}/cancel#token=...` | 予約の取り消し（確定メールのリンク） | 予約客 |
+
+デプロイすると、`Reservo-dev-Api` の出力 `WebUrl`（CloudFront）で画面と API の両方が開けます（ADR-008）。
+
+手元で動かすときは、`web/.env.example` を `web/.env.local` にコピーし、`Reservo-dev-Api` の出力（`ApiUrl`、`UserPoolId`、`UserPoolClientId`）を入れてから起動します。開発サーバーが `/v1` と `/public` を API Gateway に中継するので、デプロイ済みの検証環境の API をそのまま使えます。
+
+```bash
+pnpm web:dev     # http://localhost:5173
+pnpm web:build   # web/dist に出力（cdk synth の前に必要）
+```
+
+### デモの流れ
+
+1. `pnpm admin create ...` でテナントを作る。店舗管理者に招待メールが届く
+2. `WebUrl` の `/login` で、招待メールの仮パスワードでサインインし、新しいパスワードを決める
+3. メニューと予約枠を登録し、「店舗の設定」にある予約ページを開いて予約する
+4. 確認メールのリンクを開いて予約を確定する。検証環境はメールを送らずログに出すので、リンクは公開APIのログ（`Reservo-dev-Api` の出力 `PublicApiLogGroupName`）から取る
+
+```bash
+aws logs tail <PublicApiLogGroupName> --since 10m --format short | grep "mail (log mode)"
+```
+
+本物のメールを送るときは、SESで送信元アドレスを認証し、`-c mailFrom=<アドレス>` を付けてデプロイします（SESのサンドボックスの間は、認証したアドレスにしか届きません）。
+
 ## テナントの作成と管理（管理API）
 
 管理APIはIAM認証です。呼ぶ人のIAMユーザーかロールに、`Reservo-dev-Api` の出力 `AdminInvokePolicyArn` のポリシーを付けてから、手元の認証情報で実行します。
@@ -56,6 +88,7 @@ pnpm admin delete <tenantId>
 | 種類 | 場所 | AWS |
 | --- | --- | --- |
 | 単体テスト | `packages/*/test`、`services/*/test` | 不要 |
+| 画面のテスト（jsdom） | `web/test` | 不要 |
 | IAMの検証テスト | `infra/test` | 不要 |
 | 越境アクセスの否定テスト | `tests/isolation` | 必要 |
 

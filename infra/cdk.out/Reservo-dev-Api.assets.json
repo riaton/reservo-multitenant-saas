@@ -46,6 +46,21 @@
         }
       }
     },
+    "6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d": {
+      "displayName": "Reservo-dev-Api/Custom::S3AutoDeleteObjectsCustomResourceProvider Code",
+      "source": {
+        "path": "asset.6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d",
+        "packaging": "zip"
+      },
+      "destinations": {
+        "649241307730-ap-northeast-1-a74eafa3": {
+          "bucketName": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
+          "objectKey": "6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d.zip",
+          "region": "ap-northeast-1",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-file-publishing-role-649241307730-ap-northeast-1"
+        }
+      }
+    },
     "2354060c4f74997b096fac9064e61bdab1e3a315a1a993cf4342cbd236cf1fe0": {
       "displayName": "DeletionFunction/Code",
       "source": {
@@ -76,16 +91,16 @@
         }
       }
     },
-    "4bb2d1b2a87a3aacaf85aa2193771a62b85ee7fcebce19e1ed0ecf922291ab89": {
+    "045a7c94167ebf2c28a84397488862319ded0ee213b2c17632c0c2761388a39c": {
       "displayName": "Reservo-dev-Api Template",
       "source": {
         "path": "Reservo-dev-Api.template.json",
         "packaging": "file"
       },
       "destinations": {
-        "649241307730-ap-northeast-1-44977b05": {
+        "649241307730-ap-northeast-1-14e13943": {
           "bucketName": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
-          "objectKey": "4bb2d1b2a87a3aacaf85aa2193771a62b85ee7fcebce19e1ed0ecf922291ab89.json",
+          "objectKey": "045a7c94167ebf2c28a84397488862319ded0ee213b2c17632c0c2761388a39c.json",
           "region": "ap-northeast-1",
           "assumeRoleArn": "arn:${AWS::Partition}:iam::649241307730:role/cdk-hnb659fds-file-publishing-role-649241307730-ap-northeast-1"
         }

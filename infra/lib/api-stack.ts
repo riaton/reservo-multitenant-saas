@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import type { DataStack } from "./data-stack.js";
 import { Onboarding } from "./onboarding.js";
 import { TenantScopedRole, tenantScopedRoleName } from "./tenant-scoped-role.js";
+import { WebEdge } from "./web-edge.js";
 
 export interface ApiStackProps extends StackProps {
   readonly stage: string;
@@ -97,6 +98,8 @@ export class ApiStack extends Stack {
   readonly onboarding: Onboarding;
   /** 管理APIを呼べるようにする管理ポリシー。プラットフォーム運営者のIAMユーザーやロールに付ける */
   readonly adminInvokePolicy: iam.ManagedPolicy;
+  /** 画面と API を1つのドメインで配信する CloudFront（ADR-008） */
+  readonly webEdge: WebEdge;
   readonly api: apigateway.RestApi;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
@@ -204,6 +207,7 @@ export class ApiStack extends Stack {
 
     // 公開API（/public/{slug}）。メールは既定ではログに出すだけ。`-c mailFrom=...` でSESから送る
     const mailFrom = this.node.tryGetContext("mailFrom") as string | undefined;
+    const publicApiLogs = new logs.LogGroup(this, "PublicApiLogs", { retention: logs.RetentionDays.ONE_MONTH });
     const publicApiFn = new NodejsFunction(this, "PublicApiFunction", {
       ...nodeDefaults,
       entry: fromRoot("services/api/src/entry.ts"),
@@ -211,11 +215,10 @@ export class ApiStack extends Stack {
       role: this.publicApiRole,
       environment: {
         ...businessEnv,
-        PUBLIC_WEB_BASE_URL: String(this.node.tryGetContext("publicWebBaseUrl") ?? "https://reservo.app"),
         MAIL_MODE: mailFrom ? "ses" : "log",
         ...(mailFrom ? { MAIL_FROM: mailFrom } : {}),
       },
-      logGroup: new logs.LogGroup(this, "PublicApiLogs", { retention: logs.RetentionDays.ONE_MONTH }),
+      logGroup: publicApiLogs,
     });
     if (mailFrom) {
       // 送信元アドレスを固定する。付けるのは公開APIのロールだけ
@@ -322,6 +325,11 @@ export class ApiStack extends Stack {
         operationName: route.operationId,
       });
     }
+
+    // 画面と API を CloudFront の1つのドメインで配信する。予約確認メールのリンクもこのドメインにする
+    this.webEdge = new WebEdge(this, "Web", { stage: props.stage, api: this.api });
+    const customWebBaseUrl = this.node.tryGetContext("publicWebBaseUrl") as string | undefined;
+    publicApiFn.addEnvironment("PUBLIC_WEB_BASE_URL", customWebBaseUrl ?? this.webEdge.url);
 
     // プランごとの使用量プラン。テナントのAPIキーはオンボーディングで作って紐付ける
     const usagePlanIds: Record<string, string> = {};
@@ -487,6 +495,9 @@ export class ApiStack extends Stack {
 
     // スクリプト（テスト用テナントの作成など）が参照する値
     const output = (id: string, value: string) => new CfnOutput(this, id, { value });
+    output("WebUrl", this.webEdge.url);
+    // メールをログに出す設定（MAIL_MODE=log）のとき、確認メールのリンクはこのロググループにある
+    output("PublicApiLogGroupName", publicApiLogs.logGroupName);
     output("ApiUrl", this.api.url);
     output("UserPoolId", this.userPool.userPoolId);
     output("UserPoolClientId", this.userPoolClient.userPoolClientId);

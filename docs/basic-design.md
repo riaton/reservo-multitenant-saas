@@ -19,6 +19,7 @@
 | ADR-005 | 課金台帳はプラットフォーム運営者の共通テーブルに置き、siloには分けない | 台帳は会計記録であり、解約後も保存が必要。代わりに個人情報を一切含めない | siloごとの台帳 |
 | ADR-006 | siloのリソースはテナントごとのCDKスタックとしてデプロイする | ドリフト検出と一括更新をIaCの仕組みに任せられる | 実行時にSDKでリソースを作る |
 | ADR-007 | スタッフ管理は専用のLambdaに閉じ込め、対象の確認はテナントの名簿で行う | CognitoのIAMはユーザーの属性で対象を絞れない。名簿の読み取りを`LeadingKeys`で自テナントに限れば、他テナントのユーザーを対象にした時点でIAMが止める | テナントAPIのLambdaにCognitoの権限を足す |
+| ADR-008 | 画面とAPIを CloudFront の1つのドメインで配信する | CORS が要らず、ID トークンを別のオリジンに送らない。予約確認メールのリンク先を同じスタックで決められる | 画面と API のドメインを分けて CORS を設定する |
 
 各判断の背景、検討した選択肢、トレードオフは、リポジトリの`docs/adr/`にあるADRを参照してください。
 
@@ -34,7 +35,7 @@ flowchart TB
         Operator["プラットフォーム運営者"]
     end
 
-    Edge["CloudFront ＋ WAF<br/>画面はS3から配信、/api はAPI Gatewayへ"]
+    Edge["CloudFront ＋ WAF<br/>画面はS3から配信、/v1・/public はAPI Gatewayへ"]
     Customer --> Edge
     Staff --> Edge
     Operator --> Edge

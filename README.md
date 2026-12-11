@@ -20,7 +20,8 @@ Node.js 22 と pnpm 10 が必要です。
 
 ```bash
 pnpm install
-pnpm run check   # lint、型チェック、テスト、OpenAPIのlint、cdk synth
+pnpm run check   # lint、型チェック、テスト、OpenAPIのlint、画面のビルド、cdk synth
+pnpm web:dev     # 画面の開発サーバー（設定は docs/development.md）
 ```
 
 ## ライセンス

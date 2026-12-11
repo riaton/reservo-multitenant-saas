@@ -2,6 +2,8 @@ import { App, Aws, Tags } from "aws-cdk-lib";
 import { ApiStack } from "../lib/api-stack.js";
 import { DataStack } from "../lib/data-stack.js";
 import { GithubOidcStack, isolationTestRoleName } from "../lib/github-oidc-stack.js";
+import { WebStack } from "../lib/web-stack.js";
+import { fileURLToPath } from "node:url";
 
 const app = new App();
 const stage = String(app.node.tryGetContext("stage") ?? "dev");
@@ -38,6 +40,13 @@ const api = new ApiStack(app, `Reservo-${stage}-Api`, {
     : {}),
 });
 if (github) api.addStackDependency(github);
+
+// 画面のファイル。web/dist が要る（pnpm --filter @reservo/web run build）
+new WebStack(app, `Reservo-${stage}-Web`, {
+  env,
+  api,
+  assetPath: fileURLToPath(new URL("../../web/dist", import.meta.url)),
+});
 
 Tags.of(app).add("project", "reservo");
 Tags.of(app).add("stage", stage);
