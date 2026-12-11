@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1186.0",
     "@aws-sdk/client-dynamodb": "^3.1186.0",
     "@aws-sdk/client-sesv2": "^3.1186.0",
     "@aws-sdk/lib-dynamodb": "^3.1186.0",

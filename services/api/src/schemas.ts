@@ -122,3 +122,19 @@ export const IdempotencyKey = z
   .min(16)
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/, "英数字、ハイフン、アンダースコアで指定してください");
+
+// --- スタッフ ---------------------------------------------------------------
+export const userId = z.uuid("ユーザーIDの形式で指定してください");
+
+export const StaffCreate = z
+  .object({
+    email: z.email().max(254),
+    displayName: nonEmpty(50),
+    role: z.enum(["manager", "staff"]).default("staff"),
+  })
+  .strict();
+
+export const StaffListQuery = z.object({
+  cursor: z.string().max(2048).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});

@@ -78,12 +78,12 @@ describe("TenantScopedRole（ABAC）", () => {
     expect(own?.Condition?.StringEquals?.["aws:ResourceTag/tenant_id"]).toBe(TENANT_TAG);
   });
 
-  it("引き受けられるのは業務Lambda（テナントAPIと公開API）のロールだけで、空でない tenant_id タグが必須", () => {
+  it("引き受けられるのは業務Lambda（テナントAPI、スタッフ管理、公開API）のロールだけで、空でない tenant_id タグが必須", () => {
     const condition = {
       StringLike: { "aws:RequestTag/tenant_id": "?*" },
       "ForAllValues:StringEquals": { "aws:TagKeys": ["tenant_id"] },
     };
-    const principals = [apiStack.businessRole, apiStack.publicApiRole].map((r) => ({
+    const principals = [apiStack.businessRole, apiStack.publicApiRole, apiStack.staffApiRole].map((r) => ({
       AWS: { "Fn::GetAtt": [apiStack.getLogicalId(r.node.defaultChild as never), "Arn"] },
     }));
     const roles = api.findResources("AWS::IAM::Role") as Resources;
@@ -94,7 +94,7 @@ describe("TenantScopedRole（ABAC）", () => {
       Condition: unknown;
     }[];
 
-    expect(trust).toHaveLength(2);
+    expect(trust).toHaveLength(3);
     expect(trust.map((t) => t.Principal)).toEqual(principals);
     for (const t of trust) {
       expect(t.Action).toEqual(["sts:AssumeRole", "sts:TagSession"]);
@@ -111,6 +111,27 @@ describe("業務Lambdaの実行ロール", () => {
   ])("%sのロールは、DynamoDBとKMSの権限を一切持たず、TenantScopedRole の引き受けしかできない", (_, role) => {
     const actions = roleStatements(api, apiStack, role()).flatMap(actionsOf);
     expect(actions.sort()).toEqual(["sts:AssumeRole", "sts:TagSession"]);
+  });
+});
+
+describe("スタッフ管理のロール（ADR-007）", () => {
+  it("Cognitoのユーザー操作は作成・取得・削除の3つだけ、対象はこの環境のユーザープールだけ。DBの権限は持たない", () => {
+    const statements = roleStatements(api, apiStack, apiStack.staffApiRole);
+    expect(statements.flatMap(actionsOf).sort()).toEqual([
+      "cognito-idp:AdminCreateUser",
+      "cognito-idp:AdminDeleteUser",
+      "cognito-idp:AdminGetUser",
+      "sts:AssumeRole",
+      "sts:TagSession",
+    ]);
+    const cognito = statements.find((s) => actionsOf(s).includes("cognito-idp:AdminCreateUser"));
+    expect(JSON.stringify(cognito?.Resource)).toContain(apiStack.getLogicalId(apiStack.userPool.node.defaultChild as never));
+  });
+
+  it("テナントAPIと公開APIのロールは、Cognitoの権限を持たない", () => {
+    for (const role of [apiStack.businessRole, apiStack.publicApiRole]) {
+      expect(roleStatements(api, apiStack, role).flatMap(actionsOf).some((a) => a.startsWith("cognito-idp:"))).toBe(false);
+    }
   });
 });
 
@@ -155,7 +176,7 @@ describe("管理APIとオンボーディング", () => {
     expect(statements.flatMap(actionsOf)).not.toContain("sts:AssumeRole");
   });
 
-  it("オンボーディングは、プールのテーブルにプロフィールのアイテムしか書けない", () => {
+  it("オンボーディングは、プールのテーブルのテナントのパーティション（プロフィールと名簿）にしか書けない", () => {
     const roleId = apiStack.getLogicalId(apiStack.onboarding.stateMachine.role.node.defaultChild as never);
     const policies = api.findResources("AWS::IAM::Policy") as Resources;
     const statements = Object.values(policies)
@@ -163,7 +184,7 @@ describe("管理APIとオンボーディング", () => {
       .flatMap((p) => (p.Properties.PolicyDocument as { Statement: Statement[] }).Statement);
 
     const poolAllows = statements.filter((s) => s.Effect === "Allow" && touchesPool(s));
-    expect(poolAllows.flatMap(actionsOf)).toEqual(["dynamodb:PutItem"]);
+    expect([...new Set(poolAllows.flatMap(actionsOf))]).toEqual(["dynamodb:PutItem"]);
     const deny = statements.find((s) => s.Sid === "OnlyTenantProfileInPool");
     expect(deny).toMatchObject({
       Effect: "Deny",

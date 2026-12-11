@@ -8,7 +8,7 @@
 | `docs/` | 設計書、用語集、ADR |
 | `infra/` | AWS CDK（スタックとIAMの検証テスト） |
 | `services/authorizer/` | Lambdaオーソライザー |
-| `services/api/` | 業務Lambda（テナントAPI、公開API） |
+| `services/api/` | 業務Lambda（テナントAPI、スタッフ管理、公開API） |
 | `services/admin/` | 管理APIとテナント削除のLambda、運営者用のコマンド（`cli/`） |
 | `packages/tenant-context/` | テナントに絞った認証情報とDynamoDBクライアントを渡すミドルウェア |
 | `packages/api-types/` | OpenAPIから生成した型 |

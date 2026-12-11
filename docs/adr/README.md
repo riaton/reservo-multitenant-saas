@@ -12,6 +12,7 @@ Reservoの設計判断を、背景、検討した選択肢、決定、結果（�
 | [ADR-004](0004-api-gateway-rest-api.md) | APIにAPI GatewayのREST APIを使う | 承認 | 2026-11-28 |
 | [ADR-005](0005-usage-ledger-in-platform-table.md) | 課金台帳はプラットフォーム運営者の共通テーブルに置き、siloに分けない | 承認 | 2026-11-28 |
 | [ADR-006](0006-silo-as-per-tenant-cdk-stack.md) | siloのリソースをテナントごとのCDKスタックとしてデプロイする | 承認 | 2026-11-28 |
+| [ADR-007](0007-staff-management-cognito-permissions.md) | スタッフ管理は専用のLambdaに閉じ込め、対象の確認はテナントの名簿で行う | 承認 | 2026-12-10 |
 
 ## 運用ルール
 

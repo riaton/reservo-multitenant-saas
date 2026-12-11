@@ -44,6 +44,13 @@ export const TENANT_API_ROUTES = [
   { method: "POST", path: "/v1/reservations/{reservationId}/cancel", operationId: "cancelReservation" },
 ] as const;
 
+/** API Gateway に登録するスタッフ管理の経路（テナントAPIの一部。Cognitoの権限を持つ専用のLambdaが受け持つ。ADR-007） */
+export const STAFF_API_ROUTES = [
+  { method: "GET", path: "/v1/staff", operationId: "listStaff" },
+  { method: "POST", path: "/v1/staff", operationId: "createStaff" },
+  { method: "DELETE", path: "/v1/staff/{userId}", operationId: "deleteStaff" },
+] as const;
+
 /** API Gateway に登録する公開APIの経路（ログイン不要。テナントはslugから特定する） */
 export const PUBLIC_API_ROUTES = [
   { method: "GET", path: "/public/{slug}", operationId: "getPublicShop" },
@@ -78,6 +85,8 @@ export class ApiStack extends Stack {
   readonly userPoolClient: cognito.UserPoolClient;
   /** テナントAPIのLambdaの実行ロール。DBの権限を持たず、TenantScopedRole を引き受けることしかできない */
   readonly businessRole: iam.Role;
+  /** スタッフ管理のLambdaの実行ロール。Cognitoのユーザー操作の権限は、このロールにだけ付ける（ADR-007） */
+  readonly staffApiRole: iam.Role;
   /** 公開APIのLambdaの実行ロール。TenantScopedRole の引き受けと、（設定時のみ）メール送信だけ */
   readonly publicApiRole: iam.Role;
   readonly tenantScopedRole: TenantScopedRole;
@@ -151,10 +160,14 @@ export class ApiStack extends Stack {
       "PublicApiFunctionRole",
       "Reservo public API function. No data store permissions; can only assume TenantScopedRole and send mail.",
     );
+    this.staffApiRole = functionRole(
+      "StaffApiFunctionRole",
+      "Reservo staff API function. Can assume TenantScopedRole and manage Cognito users.",
+    );
 
     this.tenantScopedRole = new TenantScopedRole(this, "TenantScopedRole", {
       roleName: tenantScopedRoleName(props.stage),
-      assumedBy: [this.businessRole, this.publicApiRole],
+      assumedBy: [this.businessRole, this.publicApiRole, this.staffApiRole],
       poolTable: data.poolTable,
       usageLedger: data.usageLedger,
       poolKey: data.poolKey,
@@ -162,7 +175,7 @@ export class ApiStack extends Stack {
       siloTablePrefix: SILO_TABLE_PREFIX,
       ...(isolationTestRoleArn ? { isolationTestRoleArn } : {}),
     });
-    for (const role of [this.businessRole, this.publicApiRole]) {
+    for (const role of [this.businessRole, this.publicApiRole, this.staffApiRole]) {
       role.addToPolicy(
         new iam.PolicyStatement({
           sid: "AssumeTenantScopedRole",
@@ -215,6 +228,23 @@ export class ApiStack extends Stack {
         }),
       );
     }
+
+    // スタッフ管理（/v1/staff）。Cognitoはユーザーの属性でIAMの対象を絞れないため、権限をこのLambdaに閉じ込める
+    const staffApiFn = new NodejsFunction(this, "StaffApiFunction", {
+      ...nodeDefaults,
+      entry: fromRoot("services/api/src/staff-entry.ts"),
+      handler: "staffApiHandler",
+      role: this.staffApiRole,
+      environment: { ...businessEnv, USER_POOL_ID: this.userPool.userPoolId },
+      logGroup: new logs.LogGroup(this, "StaffApiLogs", { retention: logs.RetentionDays.ONE_MONTH }),
+    });
+    this.staffApiRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: "ManageStaffUsers",
+        actions: ["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser", "cognito-idp:AdminDeleteUser"],
+        resources: [this.userPool.userPoolArn],
+      }),
+    );
 
     // オーソライザーはテナント台帳だけを読む
     const authorizerFn = new NodejsFunction(this, "AuthorizerFunction", {
@@ -269,6 +299,15 @@ export class ApiStack extends Stack {
     const tenantApiIntegration = new apigateway.LambdaIntegration(tenantApiFn, { scopePermissionToMethod: false });
     for (const route of TENANT_API_ROUTES) {
       this.api.root.resourceForPath(route.path).addMethod(route.method, tenantApiIntegration, {
+        authorizer: tenantAuthorizer,
+        apiKeyRequired: true,
+        operationName: route.operationId,
+      });
+    }
+
+    const staffApiIntegration = new apigateway.LambdaIntegration(staffApiFn, { scopePermissionToMethod: false });
+    for (const route of STAFF_API_ROUTES) {
+      this.api.root.resourceForPath(route.path).addMethod(route.method, staffApiIntegration, {
         authorizer: tenantAuthorizer,
         apiKeyRequired: true,
         operationName: route.operationId,

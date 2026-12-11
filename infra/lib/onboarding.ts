@@ -17,7 +17,7 @@ export interface OnboardingProps {
   readonly userPool: cognito.IUserPool;
 }
 
-/** プロフィールのアイテムのパーティションキー（{tenantId}#TENANT）だけに書ける */
+/** テナントのパーティション（{tenantId}#TENANT：プロフィールと名簿）だけに書ける */
 export const PROFILE_LEADING_KEY = "*#TENANT";
 
 const s = (path: string) => sfn.JsonPath.stringAt(path);
@@ -28,7 +28,7 @@ const s = (path: string) => sfn.JsonPath.stringAt(path);
  * Lambda を使わず、Step Functions から各サービスの API を直接呼ぶ。
  * 1. APIキーを発行し、プランの使用量プランに紐付ける
  * 2. 店舗管理者を作る（Cognito が招待メールを送る）
- * 3. 店舗のプロフィールを作る
+ * 3. 店舗のプロフィールを作り、店舗管理者を名簿に載せる（ADR-007）
  * 4. 台帳を ACTIVE にする
  *
  * 途中で失敗したら、作ったもの（APIキー、店舗管理者）を消して、台帳を failed にする（Saga）。
@@ -112,6 +112,33 @@ export class Onboarding extends Construct {
       resultPath: sfn.JsonPath.DISCARD,
     });
 
+    // 最初の店舗管理者を名簿に載せる（ADR-007）。店舗管理者の人数は1から始める
+    const profilePk = tasks.DynamoAttributeValue.fromString(sfn.JsonPath.format("{}#TENANT", s("$.tenantId")));
+    const putManager = new tasks.DynamoPutItem(this, "3b. 店舗管理者を名簿に", {
+      table: props.poolTable,
+      item: {
+        PK: profilePk,
+        SK: tasks.DynamoAttributeValue.fromString(sfn.JsonPath.format("STAFF#{}", s("$.manager.username"))),
+        userId: tasks.DynamoAttributeValue.fromString(s("$.manager.username")),
+        email: tasks.DynamoAttributeValue.fromString(s("$.managerEmail")),
+        displayName: tasks.DynamoAttributeValue.fromString(s("$.managerName")),
+        role: tasks.DynamoAttributeValue.fromString("manager"),
+        status: tasks.DynamoAttributeValue.fromString("invited"),
+        createdAt: tasks.DynamoAttributeValue.fromString(now),
+      },
+      resultPath: sfn.JsonPath.DISCARD,
+    });
+    const putManagerCount = new tasks.DynamoPutItem(this, "3c. 店舗管理者の人数", {
+      table: props.poolTable,
+      item: {
+        PK: profilePk,
+        SK: tasks.DynamoAttributeValue.fromString("STAFFCOUNT"),
+        managers: tasks.DynamoAttributeValue.fromNumber(1),
+      },
+      conditionExpression: "attribute_not_exists(PK)",
+      resultPath: sfn.JsonPath.DISCARD,
+    });
+
     const activate = new tasks.DynamoUpdateItem(this, "4. ACTIVEに更新", {
       table: props.tenantRegistry,
       key: registryKey,
@@ -181,7 +208,7 @@ export class Onboarding extends Construct {
     });
     markFailed.next(failed);
 
-    const happyPath = [createApiKey, attachUsagePlan, createManager, putProfile, activate];
+    const happyPath = [createApiKey, attachUsagePlan, createManager, putProfile, putManager, putManagerCount, activate];
     for (const step of happyPath) {
       step.addRetry({
         errors: ["ApiGateway.TooManyRequestsException", "CognitoIdentityProvider.TooManyRequestsException", "DynamoDB.ProvisionedThroughputExceededException"],
@@ -196,6 +223,8 @@ export class Onboarding extends Construct {
       .next(attachUsagePlan)
       .next(createManager)
       .next(putProfile)
+      .next(putManager)
+      .next(putManagerCount)
       .next(activate)
       .next(new sfn.Succeed(this, "オンボーディング完了"));
 

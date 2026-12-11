@@ -271,6 +271,99 @@
     "aws:cdk:path": "Reservo-dev-Api/PublicApiFunctionRole/DefaultPolicy/Resource"
    }
   },
+  "StaffApiFunctionRoleB240B28C": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Description": "Reservo staff API function. Can assume TenantScopedRole and manage Cognito users.",
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/StaffApiFunctionRole/Resource"
+   }
+  },
+  "StaffApiFunctionRoleDefaultPolicy0BFFB834": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "sts:AssumeRole",
+        "sts:TagSession"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "TenantScopedRole6636756F",
+         "Arn"
+        ]
+       },
+       "Sid": "AssumeTenantScopedRole"
+      },
+      {
+       "Action": [
+        "cognito-idp:AdminCreateUser",
+        "cognito-idp:AdminDeleteUser",
+        "cognito-idp:AdminGetUser"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "UserPool6BA7E5F2",
+         "Arn"
+        ]
+       },
+       "Sid": "ManageStaffUsers"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "StaffApiFunctionRoleDefaultPolicy0BFFB834",
+    "Roles": [
+     {
+      "Ref": "StaffApiFunctionRoleB240B28C"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/StaffApiFunctionRole/DefaultPolicy/Resource"
+   }
+  },
   "TenantScopedRole6636756F": {
    "Type": "AWS::IAM::Role",
    "Properties": {
@@ -326,6 +419,32 @@
         }
        },
        "Sid": "BusinessFunction2"
+      },
+      {
+       "Action": [
+        "sts:AssumeRole",
+        "sts:TagSession"
+       ],
+       "Condition": {
+        "StringLike": {
+         "aws:RequestTag/tenant_id": "?*"
+        },
+        "ForAllValues:StringEquals": {
+         "aws:TagKeys": [
+          "tenant_id"
+         ]
+        }
+       },
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::GetAtt": [
+          "StaffApiFunctionRoleB240B28C",
+          "Arn"
+         ]
+        }
+       },
+       "Sid": "BusinessFunction3"
       }
      ],
      "Version": "2012-10-17"
@@ -539,7 +658,7 @@
     ],
     "Code": {
      "S3Bucket": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
-     "S3Key": "2301f8d0e1944fb962033268f5a2478c7fdfcff9dc2dc9f93d33019e1fdf60b0.zip"
+     "S3Key": "c0513369844cc344e7181deedf6c3c7f724e6e5b622aae1f7d4a717a1fea98d4.zip"
     },
     "Environment": {
      "Variables": {
@@ -591,7 +710,7 @@
    ],
    "Metadata": {
     "aws:cdk:path": "Reservo-dev-Api/TenantApiFunction/Resource",
-    "aws:asset:path": "asset.2301f8d0e1944fb962033268f5a2478c7fdfcff9dc2dc9f93d33019e1fdf60b0",
+    "aws:asset:path": "asset.c0513369844cc344e7181deedf6c3c7f724e6e5b622aae1f7d4a717a1fea98d4",
     "aws:asset:is-bundled": true,
     "aws:asset:property": "Code"
    }
@@ -625,7 +744,7 @@
     ],
     "Code": {
      "S3Bucket": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
-     "S3Key": "2301f8d0e1944fb962033268f5a2478c7fdfcff9dc2dc9f93d33019e1fdf60b0.zip"
+     "S3Key": "c0513369844cc344e7181deedf6c3c7f724e6e5b622aae1f7d4a717a1fea98d4.zip"
     },
     "Environment": {
      "Variables": {
@@ -679,7 +798,96 @@
    ],
    "Metadata": {
     "aws:cdk:path": "Reservo-dev-Api/PublicApiFunction/Resource",
-    "aws:asset:path": "asset.2301f8d0e1944fb962033268f5a2478c7fdfcff9dc2dc9f93d33019e1fdf60b0",
+    "aws:asset:path": "asset.c0513369844cc344e7181deedf6c3c7f724e6e5b622aae1f7d4a717a1fea98d4",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "StaffApiLogsA9069A12": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/StaffApiLogs/Resource"
+   }
+  },
+  "StaffApiFunctionB2796D4F": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-649241307730-ap-northeast-1",
+     "S3Key": "a08803d13b851dce31672ff635a3685d171c12c373770c94b9c14e74211223ba.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "TENANT_SCOPED_ROLE_ARN": {
+       "Fn::GetAtt": [
+        "TenantScopedRole6636756F",
+        "Arn"
+       ]
+      },
+      "POOL_TABLE": {
+       "Fn::ImportValue": "Reservo-dev-Data:ExportsOutputRefPoolTenantData13AAD13AD6C44531"
+      },
+      "SILO_TABLE_PREFIX": "ReservoTenantData-",
+      "LEDGER_TABLE": {
+       "Fn::ImportValue": "Reservo-dev-Data:ExportsOutputRefUsageLedgerF0DE0EEBEC4F019D"
+      },
+      "USER_POOL_ID": {
+       "Ref": "UserPool6BA7E5F2"
+      }
+     }
+    },
+    "Handler": "index.staffApiHandler",
+    "LoggingConfig": {
+     "LogFormat": "JSON",
+     "LogGroup": {
+      "Ref": "StaffApiLogsA9069A12"
+     }
+    },
+    "MemorySize": 512,
+    "Role": {
+     "Fn::GetAtt": [
+      "StaffApiFunctionRoleB240B28C",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs22.x",
+    "Tags": [
+     {
+      "Key": "project",
+      "Value": "reservo"
+     },
+     {
+      "Key": "stage",
+      "Value": "dev"
+     }
+    ],
+    "Timeout": 10
+   },
+   "DependsOn": [
+    "StaffApiFunctionRoleDefaultPolicy0BFFB834",
+    "StaffApiFunctionRoleB240B28C"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/StaffApiFunction/Resource",
+    "aws:asset:path": "asset.a08803d13b851dce31672ff635a3685d171c12c373770c94b9c14e74211223ba",
     "aws:asset:is-bundled": true,
     "aws:asset:property": "Code"
    }
@@ -1021,7 +1229,7 @@
     "aws:cdk:path": "Reservo-dev-Api/Api/Account"
    }
   },
-  "ApiDeploymentB17BE62Deafd496698dc92842ef8ed0cc82a795f": {
+  "ApiDeploymentB17BE62D96db44296efa4892a331158803461a12": {
    "Type": "AWS::ApiGateway::Deployment",
    "Properties": {
     "Description": "Automatically created by the RestApi construct",
@@ -1070,6 +1278,11 @@
     "Apiv1slotsGET5038B9A6",
     "Apiv1slotsPOST5EFBE8EA",
     "Apiv1slotsAAD6A321",
+    "Apiv1staffuserIdDELETE0A8145E4",
+    "Apiv1staffuserIdC875B77F",
+    "Apiv1staffGET1DACF158",
+    "Apiv1staffPOST88AAECA5",
+    "Apiv1staff02DD7AB9",
     "Apiv1tenantGET1042F011",
     "Apiv1tenantPATCH36D800FF",
     "Apiv1tenant45BDE9B2",
@@ -1089,7 +1302,7 @@
    "Type": "AWS::ApiGateway::Stage",
    "Properties": {
     "DeploymentId": {
-     "Ref": "ApiDeploymentB17BE62Deafd496698dc92842ef8ed0cc82a795f"
+     "Ref": "ApiDeploymentB17BE62D96db44296efa4892a331158803461a12"
     },
     "MethodSettings": [
      {
@@ -1876,6 +2089,168 @@
     "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/reservations/{reservationId}/cancel/POST/Resource"
    }
   },
+  "Apiv1staff02DD7AB9": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "Apiv1D42035C8"
+    },
+    "PathPart": "staff",
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/staff/Resource"
+   }
+  },
+  "Apiv1staffGET1DACF158": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "StaffApiFunctionB2796D4F",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "listStaff",
+    "ResourceId": {
+     "Ref": "Apiv1staff02DD7AB9"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/staff/GET/Resource"
+   }
+  },
+  "Apiv1staffPOST88AAECA5": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "StaffApiFunctionB2796D4F",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "createStaff",
+    "ResourceId": {
+     "Ref": "Apiv1staff02DD7AB9"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/staff/POST/Resource"
+   }
+  },
+  "Apiv1staffuserIdC875B77F": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "Apiv1staff02DD7AB9"
+    },
+    "PathPart": "{userId}",
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/staff/{userId}/Resource"
+   }
+  },
+  "Apiv1staffuserIdDELETE0A8145E4": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": true,
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "TenantAuthorizer2F8B6248"
+    },
+    "HttpMethod": "DELETE",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:ap-northeast-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "StaffApiFunctionB2796D4F",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "OperationName": "deleteStaff",
+    "ResourceId": {
+     "Ref": "Apiv1staffuserIdC875B77F"
+    },
+    "RestApiId": {
+     "Ref": "ApiF70053CD"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/Default/v1/staff/{userId}/DELETE/Resource"
+   }
+  },
   "ApipublicF5536EC5": {
    "Type": "AWS::ApiGateway::Resource",
    "Properties": {
@@ -2482,6 +2857,38 @@
    },
    "Metadata": {
     "aws:cdk:path": "Reservo-dev-Api/Api/ApiPermission.ApiScoped.ReservodevApiTenantApiFunction361BF4A6.ReservodevApi5AC2BD1D"
+   }
+  },
+  "ApiApiPermissionApiScopedReservodevApiStaffApiFunction3FC6D7B4ReservodevApi5AC2BD1D8B438A17": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "StaffApiFunctionB2796D4F",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:ap-northeast-1:649241307730:",
+       {
+        "Ref": "ApiF70053CD"
+       },
+       "/*/*/*"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "Reservo-dev-Api/Api/ApiPermission.ApiScoped.ReservodevApiStaffApiFunction3FC6D7B4.ReservodevApi5AC2BD1D"
    }
   },
   "ApiApiPermissionApiScopedReservodevApiPublicApiFunctionD11EC43EReservodevApi5AC2BD1D2907EDF3": {
@@ -3185,11 +3592,27 @@
        {
         "Ref": "UserPool6BA7E5F2"
        },
-       "\",\"Username.$\":\"$.managerEmail\",\"DesiredDeliveryMediums\":[\"EMAIL\"],\"UserAttributes\":[{\"Name\":\"email\",\"Value.$\":\"$.managerEmail\"},{\"Name\":\"email_verified\",\"Value\":\"true\"},{\"Name\":\"name\",\"Value.$\":\"$.managerName\"},{\"Name\":\"custom:tenant_id\",\"Value.$\":\"$.tenantId\"},{\"Name\":\"custom:role\",\"Value\":\"manager\"}]}},\"3. 店舗の設定\":{\"Next\":\"4. ACTIVEに更新\",\"Retry\":[{\"ErrorEquals\":[\"ApiGateway.TooManyRequestsException\",\"CognitoIdentityProvider.TooManyRequestsException\",\"DynamoDB.ProvisionedThroughputExceededException\"],\"IntervalSeconds\":1,\"MaxAttempts\":3,\"BackoffRate\":2}],\"Catch\":[{\"ErrorEquals\":[\"States.ALL\"],\"ResultPath\":\"$.error\",\"Next\":\"APIキーを作った？\"}],\"Type\":\"Task\",\"ResultPath\":null,\"Resource\":\"arn:",
+       "\",\"Username.$\":\"$.managerEmail\",\"DesiredDeliveryMediums\":[\"EMAIL\"],\"UserAttributes\":[{\"Name\":\"email\",\"Value.$\":\"$.managerEmail\"},{\"Name\":\"email_verified\",\"Value\":\"true\"},{\"Name\":\"name\",\"Value.$\":\"$.managerName\"},{\"Name\":\"custom:tenant_id\",\"Value.$\":\"$.tenantId\"},{\"Name\":\"custom:role\",\"Value\":\"manager\"}]}},\"3. 店舗の設定\":{\"Next\":\"3b. 店舗管理者を名簿に\",\"Retry\":[{\"ErrorEquals\":[\"ApiGateway.TooManyRequestsException\",\"CognitoIdentityProvider.TooManyRequestsException\",\"DynamoDB.ProvisionedThroughputExceededException\"],\"IntervalSeconds\":1,\"MaxAttempts\":3,\"BackoffRate\":2}],\"Catch\":[{\"ErrorEquals\":[\"States.ALL\"],\"ResultPath\":\"$.error\",\"Next\":\"APIキーを作った？\"}],\"Type\":\"Task\",\"ResultPath\":null,\"Resource\":\"arn:",
        {
         "Ref": "AWS::Partition"
        },
        ":states:::dynamodb:putItem\",\"Parameters\":{\"Item\":{\"PK\":{\"S.$\":\"States.Format('{}#TENANT', $.tenantId)\"},\"SK\":{\"S\":\"PROFILE\"},\"tenantId\":{\"S.$\":\"$.tenantId\"},\"slug\":{\"S.$\":\"$.slug\"},\"name\":{\"S.$\":\"$.name\"},\"timezone\":{\"S.$\":\"$.timezone\"},\"contactEmail\":{\"S.$\":\"$.managerEmail\"},\"version\":{\"N\":\"1\"},\"createdAt\":{\"S.$\":\"$$.State.EnteredTime\"},\"updatedAt\":{\"S.$\":\"$$.State.EnteredTime\"}},\"TableName\":\"",
+       {
+        "Fn::ImportValue": "Reservo-dev-Data:ExportsOutputRefPoolTenantData13AAD13AD6C44531"
+       },
+       "\",\"ConditionExpression\":\"attribute_not_exists(PK)\"}},\"3b. 店舗管理者を名簿に\":{\"Next\":\"3c. 店舗管理者の人数\",\"Retry\":[{\"ErrorEquals\":[\"ApiGateway.TooManyRequestsException\",\"CognitoIdentityProvider.TooManyRequestsException\",\"DynamoDB.ProvisionedThroughputExceededException\"],\"IntervalSeconds\":1,\"MaxAttempts\":3,\"BackoffRate\":2}],\"Catch\":[{\"ErrorEquals\":[\"States.ALL\"],\"ResultPath\":\"$.error\",\"Next\":\"APIキーを作った？\"}],\"Type\":\"Task\",\"ResultPath\":null,\"Resource\":\"arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":states:::dynamodb:putItem\",\"Parameters\":{\"Item\":{\"PK\":{\"S.$\":\"States.Format('{}#TENANT', $.tenantId)\"},\"SK\":{\"S.$\":\"States.Format('STAFF#{}', $.manager.username)\"},\"userId\":{\"S.$\":\"$.manager.username\"},\"email\":{\"S.$\":\"$.managerEmail\"},\"displayName\":{\"S.$\":\"$.managerName\"},\"role\":{\"S\":\"manager\"},\"status\":{\"S\":\"invited\"},\"createdAt\":{\"S.$\":\"$$.State.EnteredTime\"}},\"TableName\":\"",
+       {
+        "Fn::ImportValue": "Reservo-dev-Data:ExportsOutputRefPoolTenantData13AAD13AD6C44531"
+       },
+       "\"}},\"3c. 店舗管理者の人数\":{\"Next\":\"4. ACTIVEに更新\",\"Retry\":[{\"ErrorEquals\":[\"ApiGateway.TooManyRequestsException\",\"CognitoIdentityProvider.TooManyRequestsException\",\"DynamoDB.ProvisionedThroughputExceededException\"],\"IntervalSeconds\":1,\"MaxAttempts\":3,\"BackoffRate\":2}],\"Catch\":[{\"ErrorEquals\":[\"States.ALL\"],\"ResultPath\":\"$.error\",\"Next\":\"APIキーを作った？\"}],\"Type\":\"Task\",\"ResultPath\":null,\"Resource\":\"arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":states:::dynamodb:putItem\",\"Parameters\":{\"Item\":{\"PK\":{\"S.$\":\"States.Format('{}#TENANT', $.tenantId)\"},\"SK\":{\"S\":\"STAFFCOUNT\"},\"managers\":{\"N\":\"1\"}},\"TableName\":\"",
        {
         "Fn::ImportValue": "Reservo-dev-Data:ExportsOutputRefPoolTenantData13AAD13AD6C44531"
        },

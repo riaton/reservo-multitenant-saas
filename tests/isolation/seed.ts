@@ -163,7 +163,8 @@ async function ensureReservation(tenant: SeedTenant): Promise<string> {
 }
 
 // --- 店舗管理者とIDトークン ------------------------------------------------------
-async function idTokenForManager(tenant: SeedTenant, userPoolId: string, clientId: string): Promise<string> {
+/** 店舗管理者を用意し、名簿（ADR-007）にも載せる。ユーザーID（sub）を返す */
+async function ensureManager(tenant: SeedTenant, userPoolId: string): Promise<{ email: string; userId: string }> {
   const email = `${tenant.slug}-manager@reservo.invalid`;
 
   try {
@@ -185,7 +186,32 @@ async function idTokenForManager(tenant: SeedTenant, userPoolId: string, clientI
     );
     log(`店舗管理者 ${email} を作成`);
   }
+  const { Username: userId } = await cognito.send(new AdminGetUserCommand({ UserPoolId: userPoolId, Username: email }));
+  if (!userId) throw new Error("店舗管理者のユーザーIDを取得できませんでした");
 
+  // 名簿と店舗管理者の人数。毎回書き直してよい
+  await db.send(
+    new PutCommand({
+      TableName: POOL_TABLE,
+      Item: {
+        PK: `${tenant.tenantId}#TENANT`,
+        SK: `STAFF#${userId}`,
+        userId,
+        email,
+        displayName: `${tenant.slug} 店舗管理者`,
+        role: "manager",
+        status: "active",
+        createdAt: "2026-12-01T00:00:00.000Z",
+      },
+    }),
+  );
+  await db.send(
+    new PutCommand({ TableName: POOL_TABLE, Item: { PK: `${tenant.tenantId}#TENANT`, SK: "STAFFCOUNT", managers: 1 } }),
+  );
+  return { email, userId };
+}
+
+async function idTokenForManager(email: string, userPoolId: string, clientId: string): Promise<string> {
   // パスワードは保存せず、毎回作り直す
   const password = `${randomBytes(24).toString("base64url")}Aa1!`;
   await cognito.send(
@@ -243,7 +269,10 @@ async function main() {
   const tenantA = await ensureTenant("isolation-a", "否定テスト用テナントA", usagePlanId);
   const tenantB = await ensureTenant("isolation-b", "否定テスト用テナントB", usagePlanId);
   const reservationB = await ensureReservation(tenantB);
-  const tokenA = await idTokenForManager(tenantA, required(outputs, "UserPoolId"), required(outputs, "UserPoolClientId"));
+  const userPoolId = required(outputs, "UserPoolId");
+  const managerA = await ensureManager(tenantA, userPoolId);
+  const managerB = await ensureManager(tenantB, userPoolId);
+  const tokenA = await idTokenForManager(managerA.email, userPoolId, required(outputs, "UserPoolClientId"));
   const apiUrl = required(outputs, "ApiUrl").replace(/\/$/, "");
   await waitUntilApiAccepts(apiUrl, tokenA);
 
@@ -255,6 +284,7 @@ async function main() {
       TENANT_A_SLUG: tenantA.slug,
       TENANT_B_ID: tenantB.tenantId,
       TENANT_B_RESERVATION_ID: reservationB,
+      TENANT_B_MANAGER_ID: managerB.userId,
       TENANT_A_ID_TOKEN: tokenA,
     },
     ["TENANT_A_ID_TOKEN"],

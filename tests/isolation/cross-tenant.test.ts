@@ -23,6 +23,7 @@ const api = {
   slugA: env.TENANT_A_SLUG,
   tenantB: env.TENANT_B_ID,
   reservationB: env.TENANT_B_RESERVATION_ID,
+  managerB: env.TENANT_B_MANAGER_ID,
 };
 const iamConfig = {
   roleArn: env.TENANT_SCOPED_ROLE_ARN,
@@ -85,6 +86,19 @@ describe.skipIf(!apiConfigured)("API：テナントAのトークンではテナ�
     });
     expect(status).toBe(404);
     expect(body.type).toBe("https://docs.reservo.app/problems/not-found");
+  });
+
+  it("スタッフ管理：テナントBの店舗管理者のIDを指定して削除しようとしても 404（名簿で止まる）", async () => {
+    const { status, body } = await call(`/v1/staff/${api.managerB}`, { method: "DELETE", token: api.tokenA });
+    expect(status).toBe(404);
+    expect(body.type).toBe("https://docs.reservo.app/problems/not-found");
+  });
+
+  it("スタッフ管理：一覧にはテナントAの名簿しか出ない", async () => {
+    const { status, body } = await call("/v1/staff", { token: api.tokenA });
+    expect(status).toBe(200);
+    const ids = (body.items as { userId: string }[]).map((i) => i.userId);
+    expect(ids).not.toContain(api.managerB);
   });
 
   it.each([

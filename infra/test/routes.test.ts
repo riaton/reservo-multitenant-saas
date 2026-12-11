@@ -7,21 +7,23 @@ import { parse } from "yaml";
 import { LogMailer } from "../../services/api/src/lib/mailer.js";
 import { publicApiRoutes } from "../../services/api/src/public/routes.js";
 import { tenantApiRoutes } from "../../services/api/src/routes.js";
+import { staffApiRoutes } from "../../services/api/src/staff/routes.js";
 import { createAdminRoutes } from "../../services/admin/src/handlers.js";
-import { ADMIN_API_ROUTES, ApiStack, PUBLIC_API_ROUTES, TENANT_API_ROUTES } from "../lib/api-stack.js";
+import { ADMIN_API_ROUTES, ApiStack, PUBLIC_API_ROUTES, STAFF_API_ROUTES, TENANT_API_ROUTES } from "../lib/api-stack.js";
 import { DataStack } from "../lib/data-stack.js";
 
 const spec = parse(readFileSync(fileURLToPath(new URL("../../api/openapi.yaml", import.meta.url)), "utf8")) as {
   paths: Record<string, Record<string, { operationId: string }>>;
 };
 
-const ALL_ROUTES = [...TENANT_API_ROUTES, ...PUBLIC_API_ROUTES];
+const ALL_ROUTES = [...TENANT_API_ROUTES, ...STAFF_API_ROUTES, ...PUBLIC_API_ROUTES];
 
 describe("テナントAPIと公開APIの経路", () => {
   it("API Gateway に登録する経路と、Lambdaの実装の経路が一致する", () => {
     const registered = ALL_ROUTES.map((r) => `${r.method} ${r.path}`).sort();
     const implemented = [
       ...tenantApiRoutes,
+      ...staffApiRoutes({} as never),
       ...publicApiRoutes({ mailer: new LogMailer(), webBaseUrl: "https://example.invalid" }),
     ]
       .map((r) => `${r.method} ${r.resource}`)
@@ -51,7 +53,7 @@ describe("テナントAPIと公開APIの経路", () => {
       expect(m.Properties).toMatchObject({ AuthorizationType: "CUSTOM", ApiKeyRequired: true });
     }
 
-    for (const fn of ["TenantApiFunction", "PublicApiFunction", "AdminApiFunction"]) {
+    for (const fn of ["TenantApiFunction", "StaffApiFunction", "PublicApiFunction", "AdminApiFunction"]) {
       const permissions = Object.values(template.findResources("AWS::Lambda::Permission")).filter((p) =>
         JSON.stringify(p).includes(fn),
       );
