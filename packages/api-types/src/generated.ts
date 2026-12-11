@@ -518,7 +518,9 @@ export interface components {
          *     | slug-taken | 409 | slugがすでに使われている |
          *     | email-taken | 409 | メールアドレスがすでに登録されている |
          *     | last-manager | 409 | 最後の店舗管理者は削除できない |
+         *     | cannot-delete-self | 409 | 自分自身は削除できない |
          *     | plan-change-unsupported | 409 | poolとsiloをまたぐプラン変更（フェーズ3まで未対応） |
+         *     | plan-not-available | 409 | まだ提供していないプラン（Enterpriseはフェーズ3から） |
          *     | version-mismatch | 412 | `If-Match`が一致しない |
          *     | idempotency-key-reused | 422 | 同じ`Idempotency-Key`が別の内容に使われた |
          *     | precondition-required | 428 | `If-Match`または`Idempotency-Key`が無い |
